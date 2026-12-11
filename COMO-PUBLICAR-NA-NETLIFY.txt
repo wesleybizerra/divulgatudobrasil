@@ -1,0 +1,227 @@
+================================================================================
+DIVULGATUDO BRASIL - GUIA DE PUBLICAÇÃO NO NETLIFY
+================================================================================
+
+Este guia explica como fazer o deploy do DivulgaTudo Brasil no Netlify.
+
+================================================================================
+1. PRÉ-REQUISITOS
+================================================================================
+
+☐ Conta no Netlify (https://netlify.com)
+☐ Conta no GitHub/GitLab/Bitbucket
+☐ Projeto Supabase configurado (ver COMO-CONFIGURAR-SUPABASE.txt)
+☐ Repositório Git com o código do projeto
+
+================================================================================
+2. PREPARAR O REPOSITÓRIO GIT
+================================================================================
+
+Opção A: GitHub (Recomendado)
+-----------------------------
+1. Crie um novo repositório no GitHub
+2. No terminal, dentro da pasta do projeto:
+   git init
+   git add .
+   git commit -m "Initial commit: DivulgaTudo Brasil"
+   git branch -M main
+   git remote add origin https://github.com/SEU-USUARIO/divulgatudo-brasil.git
+   git push -u origin main
+
+Opção B: GitLab / Bitbucket
+---------------------------
+Processo similar, apenas altere a URL do remote.
+
+================================================================================
+3. CONECTAR AO NETLIFY
+================================================================================
+
+1. Acesse https://app.netlify.com
+2. Clique em "Add new site" > "Import an existing project"
+3. Escolha seu provedor Git (GitHub, GitLab, Bitbucket)
+4. Autorize o Netlify a acessar seus repositórios
+5. Selecione o repositório "divulgatudo-brasil"
+
+================================================================================
+4. CONFIGURAR O BUILD
+================================================================================
+
+O Netlify deve detectar automaticamente as configurações do netlify.toml,
+mas verifique se estão corretas:
+
+Build command: npm run build
+Publish directory: dist
+Node version: 18 (ou superior)
+
+Se não detectar automaticamente, preencha manualmente:
+- Build command: npm run build
+- Publish directory: dist
+
+================================================================================
+5. CONFIGURAR VARIÁVEIS DE AMBIENTE
+================================================================================
+
+MUITO IMPORTANTE: Configure ANTES do primeiro deploy!
+
+No painel do Netlify:
+1. Vá em "Site settings" > "Environment variables"
+2. Clique em "Add a variable" para cada uma:
+
+OBRIGATÓRIAS:
+-------------
+VITE_SUPABASE_URL = https://SEU-PROJETO.supabase.co
+VITE_SUPABASE_ANON_KEY = sua-chave-anon-publica-do-supabase
+
+OPCIONAIS (para funções servidor):
+----------------------------------
+SUPABASE_SERVICE_ROLE_KEY = sua-chave-service-role-do-supabase
+(Use apenas em Netlify Functions, NUNCA no frontend)
+
+================================================================================
+6. CONFIGURAR DOMÍNIO PERSONALIZADO (OPCIONAL)
+================================================================================
+
+1. No painel do Netlify: "Domain settings" > "Add custom domain"
+2. Digite seu domínio (ex: divulgatudo.com.br)
+3. Configure os registros DNS no seu provedor:
+   - Tipo A: @ → 75.2.60.5 (IP do Netlify)
+   - Tipo CNAME: www → seu-site.netlify.app
+4. Aguarde propagação DNS (até 48h)
+5. SSL/HTTPS é automático no Netlify
+
+================================================================================
+7. FAZER O PRIMEIRO DEPLOY
+================================================================================
+
+1. Clique em "Deploy site"
+2. Aguarde o build completar (2-5 minutos)
+3. Verifique os logs se houver erros
+4. Acesse a URL fornecida (ex: https://amazing-name-123.netlify.app)
+
+================================================================================
+8. VERIFICAR FUNCIONAMENTO PÓS-DEPLOY
+================================================================================
+
+☐ Site carrega corretamente
+☐ Página inicial exibe hero, categorias, posts em destaque
+☐ Cadastro de usuário funciona (verifique email de confirmação)
+☐ Login funciona
+☐ Criação de post funciona
+☐ Upload de imagens funciona
+☐ Perfil de usuário acessível
+☐ Feed funciona com scroll infinito
+☐ Busca funciona
+☐ Categorias funcionam
+☐ Painel admin acessível (apenas para admins)
+
+================================================================================
+9. CONFIGURAR REDIRECTS PARA SPA
+================================================================================
+
+O arquivo netlify.toml já inclui:
+[[redirects]]
+  from = "/*"
+  to = "/index.html"
+  status = 200
+
+Isso garante que rotas do React Router funcionem no refresh.
+
+================================================================================
+10. CONFIGURAR HEADERS DE SEGURANÇA
+================================================================================
+
+O netlify.toml já inclui headers recomendados:
+- X-Frame-Options: DENY
+- X-Content-Type-Options: nosniff
+- Referrer-Policy: strict-origin-when-cross-origin
+- Content-Security-Policy configurado
+
+================================================================================
+11. MONITORAMENTO E LOGS
+================================================================================
+
+No painel do Netlify:
+- "Deploys": histórico de builds
+- "Functions": logs de Netlify Functions (se usar)
+- "Analytics": opcional, pago
+- "Forms": se usar formulários Netlify
+
+================================================================================
+12. COMANDOS ÚTEIS PARA DESENVOLVIMENTO LOCAL
+================================================================================
+
+# Instalar dependências
+npm install
+
+# Rodar em desenvolvimento
+npm run dev
+
+# Build de produção local
+npm run build
+
+# Preview do build local
+npm run preview
+
+# Rodar testes
+npm run test
+
+# Lint
+npm run lint
+
+================================================================================
+13. SOLUÇÃO DE PROBLEMAS COMUNS
+================================================================================
+
+ERRO: "Build failed - Command failed with exit code 1"
+→ Verifique os logs do build no Netlify
+→ Comum: variáveis de ambiente faltando
+→ Comum: Node version incorreta (configure NODE_VERSION=18)
+
+ERRO: "Page not found" ao recarregar rotas
+→ Verifique se netlify.toml tem redirects configurados
+→ Verifique se publish directory é "dist"
+
+ERRO: "Supabase connection failed"
+→ Verifique VITE_SUPABASE_URL e VITE_SUPABASE_ANON_KEY
+→ Verifique se o projeto Supabase está ativo
+→ Verifique URLs de redirect no Supabase Auth
+
+ERRO: "CORS error" no upload de imagens
+→ Verifique buckets do Supabase Storage
+→ Verifique políticas de Storage (public read, authenticated write)
+
+ERRO: "Email confirmation not working"
+→ Verifique templates de email no Supabase Auth
+→ Verifique spam/lixo eletrônico
+→ Configure Site URL corretamente no Supabase
+
+================================================================================
+14. ATUALIZAÇÕES FUTURAS
+================================================================================
+
+Para atualizar o site:
+1. Faça as alterações no código local
+2. Commit e push para o Git:
+   git add .
+   git commit -m "Descrição das alterações"
+   git push
+3. Netlify fará deploy automático
+4. Acompanhe em "Deploys" no painel
+
+================================================================================
+15. BACKUP E RECUPERAÇÃO
+================================================================================
+
+- Código: GitHub/GitLab (histórico completo)
+- Banco de dados: Supabase (backups automáticos diários no plano Pro)
+- Configurações: Netlify (versionado no netlify.toml)
+- Variáveis de ambiente: Documente em local seguro
+
+================================================================================
+SUPORTE
+================================================================================
+
+Netlify Docs: https://docs.netlify.com
+Supabase Docs: https://supabase.com/docs
+React Router: https://reactrouter.com
+Vite: https://vitejs.dev
