@@ -1,0 +1,171 @@
+================================================================================
+DIVULGATUDO BRASIL - VARIÁVEIS DE AMBIENTE
+================================================================================
+
+Este documento lista todas as variáveis de ambiente necessárias para o
+funcionamento do DivulgaTudo Brasil.
+
+================================================================================
+VARIÁVEIS OBRIGATÓRIAS (Frontend - VITE_)
+================================================================================
+
+Estas variáveis são expostas ao bundle do frontend (começam com VITE_).
+
+VITE_SUPABASE_URL
+-----------------
+Descrição: URL do projeto Supabase
+Exemplo: https://abcdefghijklmnop.supabase.co
+Onde obter: Supabase Dashboard > Settings > API > Project URL
+Obrigatório: SIM
+
+VITE_SUPABASE_ANON_KEY
+----------------------
+Descrição: Chave pública (anon) do Supabase
+Exemplo: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...
+Onde obter: Supabase Dashboard > Settings > API > anon public
+Obrigatório: SIM
+
+================================================================================
+VARIÁVEIS OPCIONAIS (Frontend)
+================================================================================
+
+VITE_APP_NAME
+-------------
+Descrição: Nome da aplicação (usado em títulos, meta tags)
+Padrão: "DivulgaTudo Brasil"
+Exemplo: "Minha Plataforma"
+
+VITE_APP_SLOGAN
+---------------
+Descrição: Slogan da aplicação
+Padrão: "Seu trabalho merece ser visto pelo mundo"
+
+VITE_APP_URL
+------------
+Descrição: URL base da aplicação (para links absolutos, sitemap)
+Exemplo: https://divulgatudo.com.br
+Obrigatório em produção: SIM
+
+VITE_GA_MEASUREMENT_ID
+----------------------
+Descrição: ID do Google Analytics (GA4)
+Exemplo: G-XXXXXXXXXX
+Obrigatório: NÃO
+
+VITE_SENTRY_DSN
+---------------
+Descrição: DSN do Sentry para monitoramento de erros
+Exemplo: https://xxx@sentry.io/xxx
+Obrigatório: NÃO
+
+================================================================================
+VARIÁVEIS DE SERVIDOR (Netlify Functions / Backend)
+================================================================================
+
+Estas NÃO são expostas ao frontend. Use apenas em Netlify Functions,
+scripts de admin, ou backend.
+
+SUPABASE_SERVICE_ROLE_KEY
+-------------------------
+Descrição: Chave de serviço (admin) do Supabase - ACESSO TOTAL
+⚠️  NUNCA exponha no frontend!
+⚠️  Use apenas em Netlify Functions ou scripts seguros
+Onde obter: Supabase Dashboard > Settings > API > service_role
+Obrigatório: Para funções admin, webhooks, scripts de manutenção
+
+SUPABASE_JWT_SECRET
+-------------------
+Descrição: Segredo JWT do Supabase (para validar tokens)
+Onde obter: Supabase Dashboard > Settings > API > JWT Secret
+Obrigatório: Para Netlify Functions que validam auth
+
+================================================================================
+VARIÁVEIS DE BUILD (Netlify)
+================================================================================
+
+NODE_VERSION
+------------
+Descrição: Versão do Node.js para build
+Valor recomendado: 18 ou 20
+Exemplo: 18
+
+NPM_FLAGS
+---------
+Descrição: Flags adicionais para npm install
+Exemplo: --legacy-peer-deps
+
+================================================================================
+ARQUIVO .env.example
+================================================================================
+
+Copie este arquivo para .env.local e preencha os valores:
+
+# Supabase (OBRIGATÓRIO)
+VITE_SUPABASE_URL=https://seu-projeto.supabase.co
+VITE_SUPABASE_ANON_KEY=sua-chave-anon-aqui
+
+# App Info
+VITE_APP_NAME=DivulgaTudo Brasil
+VITE_APP_SLOGAN=Seu trabalho merece ser visto pelo mundo
+VITE_APP_URL=https://seu-dominio.com
+
+# Analytics (OPCIONAL)
+VITE_GA_MEASUREMENT_ID=G-XXXXXXXXXX
+
+# Error Tracking (OPCIONAL)
+VITE_SENTRY_DSN=https://xxx@sentry.io/xxx
+
+# Server-only (NÃO coloque no .env.local do frontend!)
+# Configure apenas no Netlify Dashboard > Environment Variables
+# SUPABASE_SERVICE_ROLE_KEY=...
+# SUPABASE_JWT_SECRET=...
+
+================================================================================
+COMO CONFIGURAR NO NETLIFY
+================================================================================
+
+1. Acesse: Site settings > Environment variables
+2. Clique em "Add a variable" para cada variável
+3. Para variáveis VITE_: escopo "Builds & Functions" ou "All"
+4. Para variáveis de servidor (SUPABASE_SERVICE_ROLE_KEY):
+   - Escopo: "Functions only" (mais seguro)
+   - Ou "All" se necessário
+
+================================================================================
+COMO CONFIGURAR LOCALMENTE
+================================================================================
+
+1. Copie .env.example para .env.local:
+   cp .env.example .env.local
+
+2. Edite .env.local com seus valores:
+   # Use seu editor preferido
+   code .env.local
+
+3. Reinicie o servidor de desenvolvimento:
+   npm run dev
+
+⚠️  NUNCA commit .env.local no Git!
+⚠️  O .gitignore já ignora .env.local
+
+================================================================----------------
+VARIÁVEIS LEGADO / DEPRECADAS
+================================================================================
+
+As seguintes variáveis foram usadas em versões anteriores mas não são
+mais necessárias:
+
+- REACT_APP_SUPABASE_URL → Use VITE_SUPABASE_URL
+- REACT_APP_SUPABASE_ANON_KEY → Use VITE_SUPABASE_ANON_KEY
+
+================================================================================
+SEGURANÇA
+================================================================================
+
+✅ SEMPRE use prefixo VITE_ para variáveis do frontend
+✅ NUNCA coloque chaves secretas (service_role) em variáveis VITE_
+✅ Use escopo "Functions only" para chaves de servidor no Netlify
+✅ Rotacione chaves periodicamente (especialmente service_role)
+✅ Use variáveis diferentes para dev/staging/produção
+
+================================================================================

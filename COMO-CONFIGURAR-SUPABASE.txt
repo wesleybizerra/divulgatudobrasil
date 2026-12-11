@@ -1,0 +1,239 @@
+================================================================================
+DIVULGATUDO BRASIL - GUIA DE CONFIGURAÇÃO DO SUPABASE
+================================================================================
+
+Este guia explica passo a passo como configurar o Supabase para o projeto
+DivulgaTudo Brasil.
+
+================================================================================
+1. CRIAR PROJETO NO SUPABASE
+================================================================================
+
+1. Acesse https://supabase.com e faça login/cadastro
+2. Clique em "New Project"
+3. Escolha sua organização
+4. Preencha:
+   - Name: divulgatudo-brasil (ou nome de sua preferência)
+   - Database Password: (gere uma senha forte e ANOTE)
+   - Region: South America (São Paulo) - recomendado para Brasil
+   - Pricing Plan: Free tier (ou Pro se precisar)
+5. Clique em "Create new project"
+6. Aguarde 2-3 minutos para o projeto ficar pronto
+
+================================================================================
+2. EXECUTAR O SCHEMA DO BANCO DE DADOS
+================================================================================
+
+1. No painel do Supabase, vá em "SQL Editor" (ícone de banco de dados na sidebar)
+2. Clique em "New query"
+3. Copie TODO o conteúdo do arquivo INSTALAR-SUPABASE.sql
+4. Cole no editor e clique em "Run" (ou Ctrl+Enter)
+5. Aguarde a execução completa - deve aparecer "Success. No rows returned"
+6. Verifique se as tabelas foram criadas em "Table Editor"
+
+⚠️ IMPORTANTE: O arquivo INSTALAR-SUPABASE.sql já inclui:
+- Todas as 20+ tabelas necessárias
+- Índices de performance
+- Row Level Security (RLS) policies
+- Triggers para contadores automáticos
+- Funções de busca full-text
+- Dados iniciais (categorias, configurações)
+- Extensões necessárias (uuid-ossp, pgcrypto, pg_trgm)
+
+================================================================================
+3. CONFIGURAR AUTENTICAÇÃO
+================================================================================
+
+1. Vá em "Authentication" > "Providers"
+2. Habilite os providers desejados:
+   ✅ Email (obrigatório)
+   ✅ Google (recomendado)
+   ✅ GitHub (recomendado)
+3. Em "Authentication" > "URL Configuration":
+   - Site URL: https://SEU-DOMINIO.netlify.app (ou seu domínio customizado)
+   - Redirect URLs:
+     * https://SEU-DOMINIO.netlify.app/auth/callback
+     * http://localhost:5173/auth/callback (para desenvolvimento)
+4. Em "Authentication" > "Email Templates":
+   - Confirmação de e-mail: personalize se desejar
+   - Recuperação de senha: personalize se desejar
+5. Em "Authentication" > "Settings":
+   ✅ Enable email confirmations
+   ✅ Enable phone confirmations (opcional)
+   ❌ Enable anonymous sign-ins (deixe desabilitado)
+
+================================================================================
+4. CRIAR BUCKETS DE STORAGE
+================================================================================
+
+1. Vá em "Storage" na sidebar
+2. Clique em "New bucket" e crie os seguintes buckets:
+
+   BUCKET 1: avatars
+   - Name: avatars
+   - Public bucket: ✅ Sim
+   - File size limit: 5 MB
+   - Allowed MIME types: image/*
+
+   BUCKET 2: covers
+   - Name: covers
+   - Public bucket: ✅ Sim
+   - File size limit: 10 MB
+   - Allowed MIME types: image/*
+
+   BUCKET 3: post-images
+   - Name: post-images
+   - Public bucket: ✅ Sim
+   - File size limit: 10 MB
+   - Allowed MIME types: image/*
+
+   BUCKET 4: post-videos
+   - Name: post-videos
+   - Public bucket: ✅ Sim
+   - File size limit: 100 MB
+   - Allowed MIME types: video/*
+
+   BUCKET 5: thumbnails
+   - Name: thumbnails
+   - Public bucket: ✅ Sim
+   - File size limit: 5 MB
+   - Allowed MIME types: image/*
+
+3. Para CADA bucket, vá em "Policies" e adicione:
+
+   POLÍTICA 1 - Leitura pública:
+   - Name: "Public read access"
+   - Operation: SELECT
+   - Definition: bucket_id = 'nome-do-bucket'
+
+   POLÍTICA 2 - Upload autenticado:
+   - Name: "Authenticated users can upload"
+   - Operation: INSERT
+   - Definition: bucket_id = 'nome-do-bucket' AND auth.role() = 'authenticated'
+
+   POLÍTICA 3 - Atualização própria:
+   - Name: "Users can update own files"
+   - Operation: UPDATE
+   - Definition: auth.uid() = owner
+
+   POLÍTICA 4 - Exclusão própria:
+   - Name: "Users can delete own files"
+   - Operation: DELETE
+   - Definition: auth.uid() = owner
+
+================================================================================
+5. OBTER CREDENCIAIS DA API
+================================================================================
+
+1. Vá em "Settings" > "API"
+2. Copie os seguintes valores:
+   - Project URL (ex: https://abcdefgh.supabase.co)
+   - anon public key (chave longa começando com eyJ...)
+   - service_role key (chave secreta - NÃO EXPONHA NO FRONTEND)
+
+================================================================================
+6. CONFIGURAR VARIÁVEIS DE AMBIENTE
+================================================================================
+
+No Netlify (ou .env.local para desenvolvimento):
+
+VITE_SUPABASE_URL=https://SEU-PROJETO.supabase.co
+VITE_SUPABASE_ANON_KEY=sua-chave-anon-aqui
+
+# Para uso no servidor (Netlify Functions, scripts admin):
+SUPABASE_SERVICE_ROLE_KEY=sua-chave-service-role-aqui
+
+================================================================================
+7. TESTAR A CONEXÃO
+================================================================================
+
+1. Inicie o projeto localmente:
+   npm run dev
+
+2. Acesse http://localhost:5173
+3. Tente criar uma conta
+4. Verifique no Supabase > Authentication > Users se o usuário apareceu
+5. Verifique no Supabase > Table Editor > profiles se o perfil foi criado automaticamente
+
+================================================================================
+8. CONFIGURAR ADMIN INICIAL (OPCIONAL)
+================================================================================
+
+Após criar seu usuário, execute no SQL Editor:
+
+INSERT INTO user_roles (user_id, role, granted_by)
+SELECT id, 'admin', id FROM profiles WHERE username = 'SEU_USERNAME';
+
+================================================================================
+9. CONFIGURAÇÕES ADICIONAIS RECOMENDADAS
+================================================================================
+
+Em "Settings" > "Database":
+- Connection pooling: Mode "Transaction" (para serverless)
+- Max connections: 100 (Free tier) / ajuste conforme plano
+
+Em "Settings" > "Auth":
+- JWT expiry: 3600 (1 hora) - padrão OK
+- Refresh token rotation: Habilitado
+- Reuse interval: 10 segundos
+
+Em "Logs" > "Settings":
+- Log level: Info (ou Debug durante desenvolvimento)
+
+================================================================================
+10. CHECKLIST FINAL
+================================================================================
+
+☐ Projeto Supabase criado
+☐ Schema SQL executado sem erros
+☐ Tabelas visíveis no Table Editor (20+ tabelas)
+☐ Autenticação configurada (Email + Google + GitHub)
+☐ URLs de redirect configuradas
+☐ 5 buckets de Storage criados
+☐ Políticas de Storage aplicadas em todos os buckets
+☐ Credenciais (URL + anon key) obtidas
+☐ Variáveis de ambiente configuradas no Netlify
+☐ Build local funcionando (npm run build)
+☐ Deploy no Netlify realizado
+☐ Site acessível e funcional
+☐ Cadastro de usuário funcionando
+☐ Login funcionando
+☐ Criação de post funcionando
+☐ Upload de imagens funcionando
+☐ Perfil de usuário acessível
+
+================================================================================
+SOLUÇÃO DE PROBLEMAS COMUNS
+================================================================================
+
+ERRO: "relation X does not exist"
+→ O schema não foi executado completamente. Execute novamente o INSTALAR-SUPABASE.sql
+
+ERRO: "permission denied for table X"
+→ Verifique se as políticas RLS estão habilitadas e corretas
+→ Verifique se o usuário está autenticado
+
+ERRO: "Bucket not found" no upload
+→ Verifique se os 5 buckets foram criados no Storage
+→ Verifique se as políticas estão aplicadas
+
+ERRO: "Invalid API key" no Netlify
+→ Verifique se VITE_SUPABASE_URL e VITE_SUPABASE_ANON_KEY estão corretas
+→ Reinicie o build no Netlify após alterar variáveis
+
+ERRO: "Email not confirmed" no login
+→ Verifique se "Enable email confirmations" está ON
+→ Verifique spam/lixo eletrônico
+→ Configure templates de e-mail personalizados
+
+ERRO: CORS ao acessar Storage
+→ Verifique se buckets são públicos
+→ Verifique políticas de SELECT no bucket
+
+================================================================================
+CONTATO E SUPORTE
+================================================================================
+
+Documentação oficial: https://supabase.com/docs
+Comunidade: https://github.com/supabase/supabase/discussions
+Status: https://status.supabase.com

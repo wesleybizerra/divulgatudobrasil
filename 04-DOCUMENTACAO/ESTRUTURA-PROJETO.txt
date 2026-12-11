@@ -1,0 +1,207 @@
+================================================================================
+DIVULGATUDO BRASIL - ESTRUTURA DETALHADA DO PROJETO
+================================================================================
+
+divulgatudo-brasil/
+├── public/                          # Arquivos estáticos servidos diretamente
+│   ├── favicon.ico                  # Favicon do site
+│   ├── robots.txt                   # Configuração para crawlers
+│   ├── sitemap.xml                  # Sitemap para SEO
+│   └── manifest.json                # PWA manifest
+│
+├── src/                             # Código fonte principal
+│   ├── main.tsx                     # Ponto de entrada da aplicação
+│   ├── App.tsx                      # Componente raiz com roteamento
+│   ├── index.css                    # Estilos globais + Tailwind imports
+│   ├── vite-env.d.ts                # Declarações de tipos Vite
+│   │
+│   ├── components/                  # Componentes reutilizáveis
+│   │   ├── ui/                      # Componentes de UI base
+│   │   │   ├── Toaster.tsx          # Sistema de toasts/notificações
+│   │   │   └── ToastProvider.test.tsx
+│   │   ├── Header.tsx               # Cabeçalho com navegação
+│   │   ├── Footer.tsx               # Rodapé
+│   │   ├── ToastProvider.tsx        # Provider de toasts (contexto)
+│   │   └── index.ts                 # Exports dos componentes
+│   │
+│   ├── contexts/                    # Contextos React (estado global)
+│   │   ├── SupabaseContext.tsx      # Contexto Supabase (auth, client)
+│   │   └── index.ts
+│   │
+│   ├── hooks/                       # Custom hooks
+│   │   └── useToast.ts              # Hook para toasts (reexporta do Toaster)
+│   │
+│   ├── layouts/                     # Layouts de página
+│   │   ├── MainLayout.tsx           # Layout principal (header + footer)
+│   │   ├── AdminLayout.tsx          # Layout admin (sidebar + header)
+│   │   └── index.ts
+│   │
+│   ├── pages/                       # Páginas da aplicação
+│   │   ├── Home.tsx                 # Página inicial
+│   │   ├── NotFound.tsx             # Página 404
+│   │   │
+│   │   ├── auth/                    # Páginas de autenticação
+│   │   │   ├── Login.tsx
+│   │   │   ├── Register.tsx
+│   │   │   ├── ForgotPassword.tsx
+│   │   │   ├── ResetPassword.tsx
+│   │   │   └── AuthCallback.tsx     # Callback OAuth
+│   │   │
+│   │   ├── CreatePost.tsx           # Criar/editar publicação
+│   │   ├── PostDetail.tsx           # Visualizar publicação
+│   │   ├── Profile.tsx              # Perfil público do usuário
+│   │   ├── EditProfile.tsx          # Editar próprio perfil
+│   │   ├── Dashboard.tsx            # Dashboard do usuário
+│   │   ├── Feed.tsx                 # Feed principal com scroll infinito
+│   │   ├── Search.tsx               # Busca avançada
+│   │   ├── Category.tsx             # Página de categoria
+│   │   │
+│   │   └── admin/                   # Painel administrativo
+│   │       ├── AdminDashboard.tsx   # Visão geral admin
+│   │       ├── AdminUsers.tsx       # Gerenciar usuários
+│   │       ├── AdminPosts.tsx       # Gerenciar publicações
+│   │       ├── AdminCategories.tsx  # Gerenciar categorias
+│   │       ├── AdminReports.tsx     # Gerenciar denúncias
+│   │       └── AdminSettings.tsx    # Configurações do site
+│   │
+│   ├── services/                    # Camada de serviços (API)
+│   │   ├── supabase.ts              # Cliente Supabase + todos os serviços
+│   │   └── index.ts
+│   │
+│   ├── types/                       # Definições de tipos TypeScript
+│   │   ├── index.ts                 # Todos os tipos da aplicação
+│   │   └── supabase.ts              # Tipos gerados do Supabase
+│   │
+│   ├── utils/                       # Utilitários
+│   │   ├── youtube.ts               # Parser de URLs do YouTube
+│   │   ├── formatters.ts            # Formatadores (datas, números)
+│   │   ├── validation.ts            # Validações customizadas
+│   │   └── index.ts
+│   │
+│   └── test/                        # Configuração de testes
+│       ├── setup.ts                 # Setup global Vitest
+│       └── user.test.ts             # Testes de exemplo
+│
+├── supabase/                        # Configurações Supabase
+│   └── migrations/
+│       └── 001_initial_schema.sql   # Schema completo do banco
+│
+├── .github/                         # GitHub Actions (CI/CD)
+│   └── workflows/
+│       ├── ci.yml                   # Integração contínua
+│       └── deploy.yml               # Deploy automático
+│
+├── .husky/                          # Git hooks
+│   └── pre-commit                   # Lint + typecheck antes do commit
+│
+├── Scripts/                         # Scripts de automação
+│   ├── Inicializar-Ambiente.ps1     # Configura variáveis de ambiente
+│   └── Validar-Armazenamento.ps1    # Valida conformidade de storage
+│
+├── Configuracoes/                   # Arquivos de configuração
+│   ├── STORAGE_POLICY.md            # Política de armazenamento
+│   └── storage-policy.json          # Configuração JSON da política
+│
+├── package.json                     # Dependências e scripts
+├── package-lock.json                # Lockfile npm
+├── tsconfig.json                    # Configuração TypeScript
+├── tsconfig.node.json               # TS config para Node (Vite config)
+├── tailwind.config.js               # Configuração Tailwind CSS
+├── postcss.config.js                # Configuração PostCSS
+├── vite.config.ts                   # Configuração Vite
+├── vitest.config.ts                 # Configuração Vitest
+├── playwright.config.ts             # Configuração Playwright
+├── .eslintrc.json                   # Configuração ESLint
+├── .prettierrc                      # Configuração Prettier
+├── .env.example                     # Template variáveis de ambiente
+├── .gitignore                       # Arquivos ignorados pelo Git
+├── netlify.toml                     # Configuração Netlify
+├── README.md                        # Documentação principal
+├── CLAUDE.md                        # Instruções para Claude Code
+├── INSTALAR-SUPABASE.sql            # Schema SQL completo
+├── COMO-CONFIGURAR-SUPABASE.txt     # Guia configuração Supabase
+├── COMO-PUBLICAR-NA-NETLIFY.txt     # Guia deploy Netlify
+└── LEIA-PRIMEIRO.txt                # Este arquivo
+
+================================================================================
+DESCRIÇÃO DOS PRINCIPAIS ARQUIVOS
+================================================================================
+
+src/main.tsx
+- Inicializa React 18 com createRoot
+- Configura providers: BrowserRouter, SupabaseProvider, ToastProvider
+- Importa estilos globais
+
+src/App.tsx
+- Define todas as rotas da aplicação
+- Rotas públicas: /, /feed, /busca, /categoria/:slug, /p/:slug, /@:username
+- Rotas auth: /login, /register, /esqueci-senha, /redefinir-senha, /auth/callback
+- Rotas privadas: /criar, /dashboard, /perfil/editar
+- Rotas admin: /admin/* (protegidas por AdminRoute)
+
+src/contexts/SupabaseContext.tsx
+- Fornece cliente Supabase e estado de autenticação
+- Gerencia usuário logado, sessão, loading
+- Funções helper: signUp, signIn, signOut, resetPassword
+
+src/services/supabase.ts
+- Cliente Supabase tipado
+- Serviços para cada entidade: profilesService, postsService, categoriesService, etc.
+- Funções CRUD completas com tratamento de erros
+- Upload de arquivos para Storage
+
+src/types/index.ts
+- Interfaces para todas as entidades: Profile, Post, Category, Tag, Comment, etc.
+- Tipos para formulários, filtros, respostas de API
+- Enums para status, visibilidade, tipos de vídeo, etc.
+
+src/utils/youtube.ts
+- Extração de video ID de qualquer formato YouTube
+- Detecção de Shorts, Live, Embed
+- Geração de URLs de embed e thumbnail
+
+================================================================================
+PADRÕES DE CÓDIGO
+================================================================================
+
+Componentes:
+- Functional components com TypeScript
+- Props tipadas com interface
+- Lazy loading para páginas (React.lazy + Suspense)
+- Memoização com React.memo quando apropriado
+
+Estado:
+- React Context para estado global (auth, toasts)
+- React Hook Form para formulários complexos
+- useState/useReducer para estado local
+- TanStack Query preparado para cache servidor
+
+Estilização:
+- Tailwind CSS utility-first
+- Design system com cores semânticas
+- Dark mode via class strategy
+- Animações com Framer Motion
+
+TypeScript:
+- Strict mode habilitado
+- Tipos compartilhados em src/types
+- Path aliases: @/* → src/*
+
+================================================================================
+CONVENÇÕES DE NOMEAÇÃO
+================================================================================
+
+Arquivos:
+- Componentes: PascalCase (ex: PostCard.tsx)
+- Hooks: camelCase com prefixo use (ex: useAuth.ts)
+- Utilitários: camelCase (ex: formatDate.ts)
+- Tipos: PascalCase (ex: Post.ts)
+- Constantes: UPPER_SNAKE_CASE (ex: API_URL)
+
+Código:
+- Variáveis/funções: camelCase
+- Componentes/Types: PascalCase
+- Constantes: UPPER_SNAKE_CASE
+- CSS classes: kebab-case (Tailwind)
+
+================================================================================

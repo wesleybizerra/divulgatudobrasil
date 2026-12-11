@@ -1,0 +1,215 @@
+================================================================================
+DIVULGATUDO BRASIL - LEIA PRIMEIRO
+================================================================================
+
+Bem-vindo ao DivulgaTudo Brasil! Esta é uma plataforma completa de publicação
+gratuita de conteúdo onde usuários podem divulgar seus canais do YouTube,
+vídeos, redes sociais, produtos, serviços, portfólios e muito mais.
+
+================================================================================
+ESTRUTURA DO PACOTE DE ENTREGA
+================================================================================
+
+Este ZIP contém 4 pastas principais:
+
+📁 01-SITE-COMPLETO/
+   Código fonte completo do projeto (React + Vite + TypeScript)
+   - src/           : Código fonte da aplicação
+   - public/        : Arquivos estáticos
+   - package.json   : Dependências e scripts
+   - netlify.toml   : Configuração de deploy Netlify
+   - tsconfig.json  : Configuração TypeScript
+   - tailwind.config.js : Configuração Tailwind CSS
+   - vite.config.ts : Configuração Vite
+   - .eslintrc.json : Configuração ESLint
+   - index.html     : HTML principal
+   - README.md      : Documentação do projeto
+
+📁 02-DEPLOY-NETLIFY/
+   Instruções para deploy no Netlify
+   - COMO-PUBLICAR-NA-NETLIFY.txt : Guia passo a passo completo
+
+📁 03-BANCO-DE-DADOS/
+   Scripts SQL para configurar o Supabase
+   - INSTALAR-SUPABASE.sql        : Schema completo do banco
+   - COMO-CONFIGURAR-SUPABASE.txt : Guia de configuração
+
+📁 04-DOCUMENTACAO/
+   Documentação adicional
+   - README.md                    : Visão geral do projeto
+   - ESTRUTURA-PROJETO.txt        : Estrutura detalhada de pastas
+   - VARIAVEIS-AMBIENTE.txt       : Lista de variáveis necessárias
+   - CHECKLIST-DEPLOY.txt         : Checklist pré-deploy
+
+================================================================================
+TECNOLOGIAS UTILIZADAS
+================================================================================
+
+Frontend:
+- React 18 + TypeScript
+- Vite 5 (build tool)
+- Tailwind CSS 3 (estilização)
+- Framer Motion (animações)
+- Lucide React (ícones)
+- React Router v6 (roteamento)
+- React Hook Form + Zod (formulários/validação)
+- date-fns (datas)
+
+Backend (Supabase):
+- PostgreSQL (banco de dados)
+- Auth (autenticação: email, Google, GitHub)
+- Database (tabelas com RLS)
+- Storage (arquivos: avatars, imagens, vídeos)
+- Realtime (atualizações em tempo real)
+
+Testes:
+- Vitest (testes unitários)
+- Playwright (testes E2E)
+
+Deploy:
+- Netlify (hospedagem estática + Functions)
+
+================================================================================
+FUNCIONALIDADES PRINCIPAIS
+================================================================================
+
+✅ Sistema de autenticação completo (cadastro, login, recuperação de senha)
+✅ Perfis de usuário públicos com avatar, bio, links sociais
+✅ Criação de posts com editor rico (texto, imagens, vídeos, links, tags)
+✅ Player de vídeo nativo para YouTube, Shorts, Live, Vimeo, Twitch, Upload
+✅ Feed infinito com filtros (categoria, autor, tags, ordenação)
+✅ Busca full-text com filtros avançados
+✅ Sistema de categorias hierárquicas (30+ categorias pré-cadastradas)
+✅ Curtidas, comentários, compartilhamentos, favoritos
+✅ Seguir/deixar de seguir usuários
+✅ Notificações em tempo real
+✅ Denúncias e moderação
+✅ Painel administrativo completo
+✅ Dashboard do usuário (estatísticas, posts, rascunhos)
+✅ SEO otimizado (meta tags, Open Graph, sitemap)
+✅ Design responsivo (mobile-first)
+✅ Modo escuro/claro
+✅ Acessibilidade (WCAG 2.1)
+✅ Internacionalização preparada (pt-BR)
+
+================================================================================
+PASSOS RÁPIDOS PARA COMEÇAR
+================================================================================
+
+1. EXTRAIA ESTE ZIP
+   - Extraia em uma pasta de sua preferência
+
+2. CONFIGURE O SUPABASE
+   - Leia: 03-BANCO-DE-DADOS/COMO-CONFIGURAR-SUPABASE.txt
+   - Execute: 03-BANCO-DE-DADOS/INSTALAR-SUPABASE.sql no SQL Editor do Supabase
+   - Crie os 5 buckets de Storage
+   - Configure Autenticação (Email + Google + GitHub)
+
+3. CONFIGURE VARIÁVEIS DE AMBIENTE
+   - Copie .env.example para .env.local
+   - Preencha VITE_SUPABASE_URL e VITE_SUPABASE_ANON_KEY
+
+4. TESTE LOCALMENTE
+   cd 01-SITE-COMPLETO
+   npm install
+   npm run dev
+   # Acesse http://localhost:5173
+
+5. DEPLOY NO NETLIFY
+   - Leia: 02-DEPLOY-NETLIFY/COMO-PUBLICAR-NA-NETLIFY.txt
+   - Conecte repositório Git
+   - Configure variáveis de ambiente no Netlify
+   - Deploy automático
+
+================================================================================
+ESTRUTURA DO BANCO DE DADOS (PRINCIPAIS TABELAS)
+================================================================================
+
+- profiles           : Perfis de usuários (extends auth.users)
+- categories         : Categorias hierárquicas
+- tags               : Tags para posts
+- posts              : Publicações principais
+- post_media         : Imagens/vídeos dos posts
+- post_links         : Links externos (YouTube, Instagram, etc.)
+- post_tags          : Relacionamento posts-tags (N:N)
+- likes              : Curtidas em posts
+- comments           : Comentários (com respostas aninhadas)
+- comment_likes      : Curtidas em comentários
+- follows            : Seguidores/seguindo
+- favorites          : Favoritos (com coleções)
+- notifications      : Notificações em tempo real
+- reports            : Denúncias
+- views              : Visualizações de posts
+- link_clicks        : Cliques em links externos
+- blocked_users      : Usuários bloqueados
+- user_roles         : Roles (admin, moderator, etc.)
+- site_settings      : Configurações do site
+- featured_posts     : Posts em destaque
+- advertisements     : Anúncios
+- moderation_logs    : Logs de moderação
+
+================================================================================
+SCRIPTS DISPONÍVEIS (package.json)
+================================================================================
+
+npm run dev          # Servidor de desenvolvimento
+npm run build        # Build de produção
+npm run preview      # Preview do build
+npm run test         # Testes unitários (Vitest)
+npm run test:e2e     # Testes E2E (Playwright)
+npm run lint         # ESLint
+npm run typecheck    # TypeScript check
+
+================================================================================
+CONTAS DE TESTE SUGERIDAS
+================================================================================
+
+Após configurar o Supabase, crie estas contas para testar:
+
+Admin:
+- Email: admin@divulgatudo.com.br
+- Senha: Admin@123456
+- Após criar, execute no SQL Editor:
+  INSERT INTO user_roles (user_id, role, granted_by)
+  SELECT id, 'admin', id FROM profiles WHERE username = 'admin';
+
+Usuário comum:
+- Email: usuario@teste.com
+- Senha: Usuario@123
+
+================================================================================
+ARQUIVOS DE CONFIGURAÇÃO IMPORTANTES
+================================================================================
+
+netlify.toml       : Configuração de deploy, redirects, headers
+vite.config.ts     : Configuração Vite, aliases, plugins
+tailwind.config.js : Tema, cores, animações, breakpoints
+tsconfig.json      : TypeScript strict mode, paths
+.eslintrc.json     : Regras de linting
+.env.example       : Template de variáveis de ambiente
+
+================================================================================
+SUPORTE E DOCUMENTAÇÃO
+================================================================================
+
+📖 Documentação completa: README.md na raiz do projeto
+🔧 Configuração Supabase: 03-BANCO-DE-DADOS/COMO-CONFIGURAR-SUPABASE.txt
+🚀 Deploy Netlify: 02-DEPLOY-NETLIFY/COMO-PUBLICAR-NA-NETLIFY.txt
+🗄️ Schema SQL: 03-BANCO-DE-DADOS/INSTALAR-SUPABASE.sql
+
+================================================================================
+LICENÇA
+================================================================================
+
+Este projeto é software livre. Consulte LICENSE para detalhes.
+
+================================================================================
+VERSÃO
+================================================================================
+
+DivulgaTudo Brasil v1.0.0
+Data: Dezembro 2024
+================================================================================
+
+BOA SORTE COM SEU PROJETO! 🚀
+================================================================================
