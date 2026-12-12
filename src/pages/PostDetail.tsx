@@ -1,7 +1,7 @@
 import { useState,useEffect } from 'react';
 import { useParams,useNavigate,Link } from 'react-router-dom';
 import { useSupabase } from '../contexts/SupabaseContext';
-import { postsService,likesService,commentsService,favoritesService,profilesService,youtubeService,reportsService } from '../services/supabase';
+import { postsService,likesService,commentsService,favoritesService,profilesService,youtubeService,reportsService,postLinksService } from '../services/supabase';
 import { type Post,type Comment } from '../types';
 import { motion } from 'framer-motion';
 import { useForm } from 'react-hook-form';
@@ -149,6 +149,16 @@ export default function PostDetail() {
     const url = window.location.href;
     const title = post.title;
     const text = `Confira: ${title} no DivulgaTudo Brasil`;
+
+    // Increment share count (trigger handles the counter)
+    try {
+      const { error } = await supabase
+        .from('shares')
+        .insert({ post_id: post.id, session_id: crypto.randomUUID() });
+      if (error) console.error('Error recording share:', error);
+    } catch (error) {
+      console.error('Error recording share:', error);
+    }
 
     if (navigator.share) {
       try {
@@ -397,6 +407,11 @@ export default function PostDetail() {
                   href={link.url}
                   target="_blank"
                   rel="noopener noreferrer"
+                  onClick={() => {
+                    if (link.id) {
+                      postLinksService.incrementClick(link.id).catch(console.error);
+                    }
+                  }}
                   className="inline-flex items-center gap-2 px-4 py-2 bg-gray-100 dark:bg-gray-800 rounded-lg text-gray-700 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-700 transition-colors"
                 >
                   {link.platform === 'youtube' && <Youtube className="w-4 h-4 text-red-500" />}

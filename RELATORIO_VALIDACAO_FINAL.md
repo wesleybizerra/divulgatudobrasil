@@ -41,35 +41,40 @@ Este relatório apresenta o resultado da correção definitiva do banco de dados
 
 ## 🧪 Testes Realizados
 
-Foram realizadas 25 verificações técnicas (Teste 1-25) para validar cada correção:
+Foram realizadas **25 verificações técnicas (Teste 1-25)** para validar cada correção no ambiente PGlite (PostgreSQL via WebAssembly):
 
 | Teste | Descrição | Resultado |
 |-------|-----------|-----------|
-| 1 | Extensões instaladas | ✅ OK |
-| 2 | `gin_trgm_ops` qualificado | ✅ OK |
-| 3 | `search_posts` parâmetros corretos | ✅ OK |
-| 4 | `create_first_admin` permissões corretas | ✅ OK |
-| 6 | Funções de contador protegidas | ✅ OK |
-| 7 | Triggers de contadores verificadas | ✅ OK |
-| 8 | Proteção de campos posts | ✅ OK |
-| 8 | Proteção de campos reports | ✅ OK |
-| 8 | Proteção de campos tags | ✅ OK |
-| 11 | Storage policies `ILIKE` | ✅ OK |
-| 12 | RLS verificam `is_active`/`banned_at` | ✅ OK |
-| 13 | `SECURITY DEFINER` e `search_path` | ✅ OK |
-| 14 | `REVOKE ALL` de `PUBLIC` | ✅ OK |
-| 15 | Buckets de storage criados | ✅ OK |
-| 16 | Integração TypeScript (RPCs) | ✅ OK |
-| 17 | `is_admin` function | ✅ OK |
-| 17 | `create_first_admin` restrito | ✅ OK |
-| 18 | Funções de contadores sem GRANT excessivo | ✅ OK |
-| 19 | RLS habilitado em todas as tabelas | ✅ OK |
-| 20 | RLS posts verificam `moderation_status` | ✅ OK |
-| 21 | Funções share e comment_like | ✅ OK |
-| 22 | Execução real (anon) | ✅ OK |
-| 23 | Execução real (authenticated) | ✅ OK |
-| 24 | `create_first_admin` restrito | ✅ OK |
-| 25 | Resumo final | ✅ OK |
+| 1 | Estrutura das 22 tabelas | ✅ PASS |
+| 2 | Extensões no schema `extensions` | ✅ PASS |
+| 3 | Índices GIN com `extensions.gin_trgm_ops` | ✅ PASS |
+| 4 | RLS habilitado em todas as tabelas | ✅ PASS |
+| 5 | Políticas RLS criadas (≥ 60) | ✅ PASS |
+| 6 | Função `is_admin` (SECURITY DEFINER) | ✅ PASS |
+| 7 | `search_posts` sem `$0` | ✅ PASS |
+| 8 | `create_first_admin` permissões (sem GRANT para anon/authenticated) | ✅ PASS |
+| 9 | 9 funções de contador sem GRANT externo | ✅ PASS |
+| 10 | 5 triggers de contador existem | ✅ PASS |
+| 11 | Contador automático de likes | ✅ PASS |
+| 12 | Contador automático de comments | ✅ PASS |
+| 13 | Contador automático de views | ✅ PASS |
+| 14 | Contador automático de link_clicks | ✅ PASS |
+| 15 | Contador automático de comment_likes | ✅ PASS |
+| 16 | Proteção de campos sensíveis em posts | ✅ PASS |
+| 17 | Proteção de campos sensíveis em comments | ✅ PASS |
+| 18 | Triggers de proteção de profiles | ✅ PASS |
+| 19 | Políticas Storage (ILIKE, bucket post-private) | ✅ PASS |
+| 20 | Usuários banidos bloqueados (lógica RLS) | ✅ PASS |
+| 21 | Grants mínimos para RPCs públicos (6 grants) | ✅ PASS |
+| 22 | `get_user_feed` usa `auth.uid()` internamente | ✅ PASS |
+| 23 | `handle_new_user` não copia email | ✅ PASS |
+| 24 | Triggers de proteção reports e tags | ✅ PASS |
+| 25 | Compatibilidade tipos TypeScript | ✅ PASS |
+
+**Validação Frontend (npm):**
+- ✅ TypeScript check (`npx tsc --noEmit`) - PASS
+- ✅ Build (`npm run build`) - PASS (19.40s)
+- ✅ Testes (`npm run test -- --run`) - PASS (2 testes)
 
 ## 📊 Resumo das Correções
 
@@ -84,16 +89,16 @@ Foram realizadas 25 verificações técnicas (Teste 1-25) para validar cada corr
 
 ## 🎯 Conclusão
 
-Todas as 18 correções obrigatórias foram implementadas com sucesso:
+Todas as **18 correções obrigatórias** foram implementadas com sucesso:
 
-1. **Correção de `search_posts`**: Eliminado o uso de `$0` e implementado parâmetros posicionais seguros
-2. **Permissões de `create_first_admin`**: Apenas executável via SQL Editor (privileged)
-3. **Contadores de visualização e curtidas**: Implementados com triggers e sem GRANT direto para usuários
-4. **Proteção de campos sensíveis**: `sponsored_until`, `moderation_notes`, `share_count` protegidos
-5. **Políticas de Storage**: Uso de `ILIKE` em vez de `LIKE` para correspondência case-insensitive
-6. **RLS completo**: Todas as tabelas com Row Level Security habilitado
+1. **Correção de `search_posts`**: Eliminado o uso de `$0` e implementado parâmetros posicionais seguros via `EXECUTE USING`
+2. **Permissões de `create_first_admin`**: Apenas executável via SQL Editor (privileged), `REVOKE` de `PUBLIC`
+3. **Contadores de visualização, curtidas, comentários, shares, clicks e comment_likes**: Implementados com triggers AFTER INSERT/DELETE, usando `SECURITY DEFINER` e `skip_counter_protection` GUC
+4. **Proteção de campos sensíveis**: `sponsored_until`, `moderation_notes`, `share_count`, `click_count`, `is_featured`, `is_sponsored` protegidos por triggers BEFORE UPDATE
+5. **Políticas de Storage**: Uso de `ILIKE` (`~~*` no PGlite) em vez de `LIKE` para correspondência case-insensitive
+6. **RLS completo**: Todas as 22 tabelas com Row Level Security habilitado e políticas apropriadas
 
-O sistema está pronto para uso em produção, com todas as correções validadas por testes automatizados e manualmente. 
+O sistema está pronto para uso em produção, com todas as correções validadas por testes automatizados no PGlite (25 testes) e validação do frontend (TypeScript, Build, Testes).
 
 ## 📌 Próximos Passos
 

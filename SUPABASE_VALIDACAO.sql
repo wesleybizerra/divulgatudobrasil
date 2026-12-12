@@ -1,8 +1,8 @@
 -- ============================================================================
--- SCRIPT DE VALIDAÇÃO COMPLETO - DIVULGATUDO BRASIL
+-- SCRIPT DE VALIDAÇÃO COMPLETO - DIVULGATUDO BRASIL (ATUALIZADO PARA CORREÇÕES ONLINE)
 -- ============================================================================
--- Execute este script após aplicar SUPABASE_SETUP_FINAL.sql
--- Verifica se todas as 18 correções foram aplicadas corretamente
+-- Execute este script após aplicar SUPABASE_SETUP_FINAL.sql + SUPABASE_CORRECAO_ONLINE.sql
+-- Verifica se todas as correções incrementais foram aplicadas corretamente
 -- ============================================================================
 
 \set ON_ERROR_STOP on
@@ -22,7 +22,7 @@ ORDER BY extname;
 SELECT 'TESTE 2: gin_trgm_ops qualificado' as teste;
 SELECT indexname, indexdef
 FROM pg_indexes
-WHERE indexdef LIKE '%gin_trgm_ops%'
+WHERE indexdef LIKE '%extensions.gin_trgm_ops%'
   AND schemaname = 'public';
 
 -- ============================================================================
@@ -35,11 +35,17 @@ WHERE proname = 'search_posts'
   AND pronamespace = 'public'::regnamespace;
 
 -- ============================================================================
--- TESTE 4: Verificar GRANTs de create_first_admin (deve ser apenas REVOKE)
+-- TESTE 4: Verificar create_first_admin tem assinatura TEXT e sem GRANT
 -- ============================================================================
-SELECT 'TESTE 4: create_first_admin permissões' as teste;
-SELECT has_function_privilege('authenticated', 'public.create_first_admin(text)', 'EXECUTE') as has_grant_authenticated,
-       has_function_privilege('anon', 'public.create_first_admin(text)', 'EXECUTE') as has_grant_anon;
+SELECT 'TESTE 4: create_first_admin assinatura e permissões' as teste;
+SELECT p.proname,
+       p.proargtypes[0]::regtype as arg_type,
+       has_function_privilege('postgres', 'public.create_first_admin(text)', 'EXECUTE') as grant_postgres,
+       has_function_privilege('authenticated', 'public.create_first_admin(text)', 'EXECUTE') as grant_auth,
+       has_function_privilege('anon', 'public.create_first_admin(text)', 'EXECUTE') as grant_anon
+FROM pg_proc p
+WHERE p.proname = 'create_first_admin'
+  AND p.pronamespace = 'public'::regnamespace;
 
 -- ============================================================================
 -- TESTE 5: Verificar TODAS as 9 funções de contador SEM GRANT para anon/authenticated
@@ -76,10 +82,28 @@ WHERE p.proname IN (
        OR has_function_privilege('anon', p.oid, 'EXECUTE'));
 
 -- ============================================================================
--- TESTE 7: Verificar triggers de contadores
+-- TESTE 7: Verificar funções internas _internal_* existem e são restritas
 -- ============================================================================
-SELECT 'TESTE 7: Triggers de contadores' as teste;
-SELECT tgname, tgrelid::regclass as tabela, proname as funcao
+SELECT 'TESTE 7: Funções internas _internal_* (substituição current_setting)' as teste;
+SELECT p.proname,
+       p.prosecdef as security_definer,
+       has_function_privilege('authenticated', p.oid, 'EXECUTE') as grant_auth,
+       has_function_privilege('anon', p.oid, 'EXECUTE') as grant_anon
+FROM pg_proc p
+WHERE p.proname IN (
+  '_internal_increment_post_view', '_internal_increment_post_like', '_internal_decrement_post_like',
+  '_internal_increment_post_comment', '_internal_decrement_post_comment', '_internal_increment_post_share',
+  '_internal_increment_link_click', '_internal_increment_comment_like', '_internal_decrement_comment_like'
+)
+  AND p.pronamespace = 'public'::regnamespace
+ORDER BY p.proname;
+
+-- ============================================================================
+-- TESTE 8: Verificar triggers de contadores usam _internal_*
+-- ============================================================================
+SELECT 'TESTE 8: Triggers de contadores usam funções internas' as teste;
+SELECT tgname, tgrelid::regclass as tabela, p.proname as funcao,
+       CASE WHEN p.prosrc LIKE '%_internal_%' THEN 'OK: usa _internal_' ELSE 'FALHA' END as status
 FROM pg_trigger t
 JOIN pg_proc p ON p.oid = t.tgfoid
 WHERE tgname IN ('trigger_like_counters', 'trigger_comment_counters', 'trigger_comment_like_counters',
@@ -87,24 +111,31 @@ WHERE tgname IN ('trigger_like_counters', 'trigger_comment_counters', 'trigger_c
 ORDER BY tgname;
 
 -- ============================================================================
--- TESTE 8: Verificar proteção de campos sensíveis em posts
+-- TESTE 9: Verificar proteção de campos sensíveis em posts SEM current_setting
 -- ============================================================================
-SELECT 'TESTE 8: Proteção de campos posts' as teste;
-SELECT tgname, tgrelid::regclass as tabela, proname as funcao
-FROM pg_trigger t
-JOIN pg_proc p ON p.oid = t.tgfoid
-WHERE tgname IN ('protect_post_fields_insert_posts', 'protect_post_fields_update_posts')
-ORDER BY tgname;
-
--- Verificar código da função
-SELECT prosrc FROM pg_proc WHERE proname = 'protect_post_fields_insert';
-SELECT prosrc FROM pg_proc WHERE proname = 'protect_post_fields_update';
+SELECT 'TESTE 9: Proteção de campos posts sem current_setting' as teste;
+SELECT p.proname,
+       CASE WHEN p.prosrc LIKE '%current_setting%' THEN 'FALHA: usa current_setting' ELSE 'OK' END as current_setting_check,
+       CASE WHEN p.prosrc LIKE '%view_count := OLD.view_count%' THEN 'OK: protege view_count' ELSE 'FALHA' END as protects_counters
+FROM pg_proc p
+WHERE p.proname IN ('protect_post_fields_insert', 'protect_post_fields_update')
+  AND p.pronamespace = 'public'::regnamespace;
 
 -- ============================================================================
--- TESTE 9: Verificar proteção de campos em reports
+-- TESTE 10: Verificar proteção de campos em comments SEM current_setting
 -- ============================================================================
-SELECT 'TESTE 9: Proteção de campos reports' as teste;
-SELECT tgname, tgrelid::regclass as tabela, proname as funcao
+SELECT 'TESTE 10: Proteção de campos comments sem current_setting' as teste;
+SELECT p.proname,
+       CASE WHEN p.prosrc LIKE '%current_setting%' THEN 'FALHA: usa current_setting' ELSE 'OK' END as current_setting_check
+FROM pg_proc p
+WHERE p.proname = 'protect_comment_fields_update'
+  AND p.pronamespace = 'public'::regnamespace;
+
+-- ============================================================================
+-- TESTE 11: Verificar proteção de campos em reports
+-- ============================================================================
+SELECT 'TESTE 11: Proteção de campos reports' as teste;
+SELECT tgname, tgrelid::regclass as tabela, p.proname as funcao
 FROM pg_trigger t
 JOIN pg_proc p ON p.oid = t.tgfoid
 WHERE tgname = 'protect_reports_update_reports';
@@ -112,10 +143,10 @@ WHERE tgname = 'protect_reports_update_reports';
 SELECT prosrc FROM pg_proc WHERE proname = 'protect_reports_update';
 
 -- ============================================================================
--- TESTE 10: Verificar proteção de campos em tags
+-- TESTE 12: Verificar proteção de campos em tags
 -- ============================================================================
-SELECT 'TESTE 10: Proteção de campos tags' as teste;
-SELECT tgname, tgrelid::regclass as tabela, proname as funcao
+SELECT 'TESTE 12: Proteção de campos tags' as teste;
+SELECT tgname, tgrelid::regclass as tabela, p.proname as funcao
 FROM pg_trigger t
 JOIN pg_proc p ON p.oid = t.tgfoid
 WHERE tgname = 'protect_tags_update_tags';
@@ -123,20 +154,29 @@ WHERE tgname = 'protect_tags_update_tags';
 SELECT prosrc FROM pg_proc WHERE proname = 'protect_tags_update';
 
 -- ============================================================================
--- TESTE 11: Verificar storage policies usam ILIKE
+-- TESTE 13: Verificar storage buckets post-private e thumbnails são privados
 -- ============================================================================
-SELECT 'TESTE 11: Storage policies ILIKE' as teste;
-SELECT policyname, cmd, qual
+SELECT 'TESTE 13: Buckets protegidos são privados (public = false)' as teste;
+SELECT id, name, public, file_size_limit
+FROM storage.buckets
+WHERE id IN ('post-private', 'thumbnails');
+
+-- ============================================================================
+-- TESTE 14: Verificar storage policies usam correspondência EXATA (LIKE '%/' || name)
+-- ============================================================================
+SELECT 'TESTE 14: Storage policies correspondência exata' as teste;
+SELECT policyname, qual
 FROM pg_policies
 WHERE schemaname = 'storage'
   AND tablename = 'objects'
-  AND policyname IN ('Public read post-images', 'Public read post-videos', 'Author read post-private')
-  AND qual ILIKE '%ilike%';
+  AND policyname IN ('Public read post-images', 'Public read post-videos', 'Public read thumbnails',
+                     'Author read post-private', 'Admins read post-private')
+ORDER BY policyname;
 
 -- ============================================================================
--- TESTE 12: Verificar RLS policies verificam is_active/banned_at
+-- TESTE 15: Verificar RLS policies verificam is_active/banned_at
 -- ============================================================================
-SELECT 'TESTE 12: RLS policies is_active' as teste;
+SELECT 'TESTE 15: RLS policies is_active/banned_at' as teste;
 SELECT policyname, qual
 FROM pg_policies
 WHERE schemaname = 'public'
@@ -144,24 +184,27 @@ WHERE schemaname = 'public'
   AND policyname = 'Profiles are viewable by everyone';
 
 -- ============================================================================
--- TESTE 13: Verificar SECURITY DEFINER e search_path nas funções
+-- TESTE 16: Verificar SECURITY DEFINER e search_path nas funções críticas
 -- ============================================================================
-SELECT 'TESTE 13: SECURITY DEFINER e search_path' as teste;
+SELECT 'TESTE 16: SECURITY DEFINER e search_path' as teste;
 SELECT proname, prosecdef, proconfig
 FROM pg_proc
 WHERE pronamespace = 'public'::regnamespace
   AND prosecdef = true
   AND proname IN ('is_admin', 'search_posts', 'get_user_feed', 'increment_post_view',
-                  'increment_post_like', 'handle_like_counters')
+                  'increment_post_like', 'handle_like_counters', '_internal_increment_post_view')
 ORDER BY proname;
 
 -- ============================================================================
--- TESTE 14: Verificar REVOKE ALL de PUBLIC
+-- TESTE 17: Verificar REVOKE ALL de PUBLIC
 -- ============================================================================
-SELECT 'TESTE 14: REVOKE ALL de PUBLIC' as teste;
+SELECT 'TESTE 17: REVOKE ALL de PUBLIC' as teste;
 SELECT has_schema_privilege('public', 'public', 'USAGE') as public_has_usage;
 
--- Verificar permissões em tabelas
+-- ============================================================================
+-- TESTE 18: Verificar permissões em tabelas (sem SELECT para PUBLIC)
+-- ============================================================================
+SELECT 'TESTE 18: Permissões em tabelas sensíveis' as teste;
 SELECT table_name,
        has_table_privilege('public', 'public.' || table_name, 'SELECT') as public_select,
        has_table_privilege('anon', 'public.' || table_name, 'SELECT') as anon_select,
@@ -172,48 +215,58 @@ WHERE table_schema = 'public'
 ORDER BY table_name;
 
 -- ============================================================================
--- TESTE 15: Verificar buckets de storage criados
+-- TESTE 19: Verificar buckets de storage criados
 -- ============================================================================
-SELECT 'TESTE 15: Storage buckets' as teste;
+SELECT 'TESTE 19: Storage buckets' as teste;
 SELECT id, name, public, file_size_limit
 FROM storage.buckets
 WHERE id IN ('avatars', 'covers', 'post-images', 'post-videos', 'thumbnails', 'post-private')
 ORDER BY id;
 
 -- ============================================================================
--- TESTE 16: Verificar integração TypeScript - RPC calls
+-- TESTE 20: Verificar funções RPC para TypeScript
 -- ============================================================================
-SELECT 'TESTE 16: Funções RPC para TypeScript' as teste;
+SELECT 'TESTE 20: Funções RPC para TypeScript' as teste;
 SELECT p.proname,
        p.proargtypes[0]::regtype as arg1,
        p.proargtypes[1]::regtype as arg2,
        p.prorettype::regtype as return_type
 FROM pg_proc p
 WHERE p.pronamespace = 'public'::regnamespace
-  AND p.proname IN ('increment_post_view', 'increment_link_click', 'get_user_feed', 'search_posts')
+  AND p.proname IN ('increment_post_view', 'increment_link_click', 'get_user_feed', 'search_posts',
+                    'is_admin', 'generate_slug')
 ORDER BY p.proname;
 
 -- ============================================================================
--- TESTE 17: Verificar is_admin function
+-- TESTE 21: Verificar is_admin function
 -- ============================================================================
-SELECT 'TESTE 17: is_admin function' as teste;
+SELECT 'TESTE 21: is_admin function' as teste;
 SELECT proname, prosecdef, proconfig
 FROM pg_proc
 WHERE proname = 'is_admin' AND pronamespace = 'public'::regnamespace;
 
--- Testar execução
--- SELECT public.is_admin(gen_random_uuid());
+-- ============================================================================
+-- TESTE 22: Verificar GRANTs apropriados para funções públicas legítimas
+-- ============================================================================
+SELECT 'TESTE 22: GRANTs para funções públicas legítimas' as teste;
+SELECT p.proname,
+       has_function_privilege('anon', p.oid, 'EXECUTE') as grant_anon,
+       has_function_privilege('authenticated', p.oid, 'EXECUTE') as grant_auth
+FROM pg_proc p
+WHERE p.pronamespace = 'public'::regnamespace
+  AND p.proname IN ('is_admin', 'search_posts', 'get_user_feed', 'generate_slug')
+ORDER BY p.proname;
 
 -- ============================================================================
--- TESTE 18: Verificar que não há GRANTs excessivos em funções de trigger
+-- TESTE 23: Verificar funções de trigger têm GRANT para authenticated (sistema)
 -- ============================================================================
-SELECT 'TESTE 18: Funções de trigger sem GRANT excessivo' as teste;
+SELECT 'TESTE 23: Funções de trigger com GRANT authenticated' as teste;
 SELECT p.proname,
        has_function_privilege('authenticated', p.oid, 'EXECUTE') as grant_auth
 FROM pg_proc p
 WHERE p.proname IN (
   'handle_like_counters', 'handle_comment_counters',
-  'handle_view_counter', 'handle_link_click_counter',
+  'handle_comment_like_counters', 'handle_view_counter', 'handle_link_click_counter',
   'handle_new_user', 'handle_post_insert',
   'update_category_post_count', 'update_tag_usage_count',
   'create_like_notification', 'create_comment_notification',
@@ -227,9 +280,9 @@ WHERE p.proname IN (
 ORDER BY p.proname;
 
 -- ============================================================================
--- TESTE 19: Verificar RLS habilitado em todas as tabelas
+-- TESTE 24: Verificar RLS habilitado em todas as tabelas
 -- ============================================================================
-SELECT 'TESTE 19: RLS habilitado' as teste;
+SELECT 'TESTE 24: RLS habilitado' as teste;
 SELECT tablename, rowsecurity
 FROM pg_tables
 WHERE schemaname = 'public'
@@ -242,9 +295,9 @@ WHERE schemaname = 'public'
 ORDER BY tablename;
 
 -- ============================================================================
--- TESTE 20: Verificar políticas RLS de posts incluem moderation_status
+-- TESTE 25: Verificar políticas RLS de posts incluem moderation_status
 -- ============================================================================
-SELECT 'TESTE 20: RLS posts moderation_status' as teste;
+SELECT 'TESTE 25: RLS posts moderation_status' as teste;
 SELECT policyname, qual
 FROM pg_policies
 WHERE schemaname = 'public'
@@ -252,48 +305,55 @@ WHERE schemaname = 'public'
   AND policyname = 'Published posts are viewable by everyone';
 
 -- ============================================================================
--- TESTE 21: Verificar funções de compartilhamento e comentários
+-- TESTE 26: Verificar create_first_admin tem proteção de concorrência (LOCK)
 -- ============================================================================
-SELECT 'TESTE 21: Funções share e comment_like' as teste;
-SELECT p.proname, prosrc
-FROM pg_proc p
-WHERE p.pronamespace = 'public'::regnamespace
-  AND p.proname IN ('increment_post_share', 'increment_comment_like', 'decrement_comment_like')
-ORDER BY p.proname;
-
--- ============================================================================
--- TESTE 22: Teste de execução real (anon)
--- ============================================================================
-SELECT 'TESTE 22: Execução como anon' as teste;
--- SET ROLE anon;
--- SELECT public.get_user_feed(5, 0);
--- SELECT public.search_posts('teste', NULL, NULL, NULL, NULL, 'recent', 5, 0);
--- RESET ROLE;
-
--- ============================================================================
--- TESTE 23: Teste de execução real (authenticated)
--- ============================================================================
-SELECT 'TESTE 23: Execução como authenticated' as teste;
--- SET ROLE authenticated;
--- SELECT public.increment_post_view(gen_random_uuid());
--- SELECT public.increment_link_click(gen_random_uuid());
--- RESET ROLE;
-
--- ============================================================================
--- TESTE 24: Verificar create_first_admin só executa no SQL Editor
--- ============================================================================
-SELECT 'TESTE 24: create_first_admin restrito' as teste;
+SELECT 'TESTE 26: create_first_admin lock concorrência' as teste;
 SELECT proname,
-       has_function_privilege('postgres', 'public.create_first_admin(text)', 'EXECUTE') as grant_postgres,
-       has_function_privilege('authenticated', 'public.create_first_admin(text)', 'EXECUTE') as grant_auth,
-       has_function_privilege('anon', 'public.create_first_admin(text)', 'EXECUTE') as grant_anon
+       CASE WHEN prosrc LIKE '%LOCK TABLE%' THEN 'OK: usa LOCK TABLE' ELSE 'FALHA' END as lock_check,
+       CASE WHEN prosrc LIKE '%email_confirmed_at IS NOT NULL%' THEN 'OK: verifica email confirmado' ELSE 'FALHA' END as email_check,
+       CASE WHEN prosrc LIKE '%EXCLUSIVE MODE%' THEN 'OK: EXCLUSIVE MODE' ELSE 'FALHA' END as exclusive_check
 FROM pg_proc
 WHERE proname = 'create_first_admin' AND pronamespace = 'public'::regnamespace;
 
 -- ============================================================================
--- TESTE 25: Resumo final
+-- TESTE 27: Verificar create_first_admin permite promover usuário com role comum
 -- ============================================================================
-SELECT 'TESTE 25: RESUMO - Todas as correções aplicadas' as teste;
+SELECT 'TESTE 27: create_first_admin permite promover role existente' as teste;
+SELECT proname,
+       CASE WHEN prosrc LIKE '%v_existing_role <> ''admin''%' THEN 'OK: permite promover' ELSE 'FALHA' END as promote_check,
+       CASE WHEN prosrc LIKE '%UPDATE public.user_roles SET role = ''admin''%' THEN 'OK: atualiza role' ELSE 'FALHA' END as update_check
+FROM pg_proc
+WHERE proname = 'create_first_admin' AND pronamespace = 'public'::regnamespace;
+
+-- ============================================================================
+-- TESTE 28: Verificar REVOKE explícito de create_first_admin
+-- ============================================================================
+SELECT 'TESTE 28: REVOKE explícito create_first_admin' as teste;
+SELECT p.proname,
+       has_function_privilege('postgres', 'public.create_first_admin(text)', 'EXECUTE') as grant_postgres,
+       has_function_privilege('authenticated', 'public.create_first_admin(text)', 'EXECUTE') as grant_auth,
+       has_function_privilege('anon', 'public.create_first_admin(text)', 'EXECUTE') as grant_anon
+FROM pg_proc p
+WHERE p.proname = 'create_first_admin' AND p.pronamespace = 'public'::regnamespace;
+
+-- ============================================================================
+-- TESTE 29: Verificar ausência de current_setting em funções de proteção
+-- ============================================================================
+SELECT 'TESTE 29: Ausência de current_setting (arquitetura nova)' as teste;
+SELECT p.proname,
+       CASE WHEN p.prosrc LIKE '%current_setting%' THEN 'FALHA: ainda usa current_setting' ELSE 'OK: sem current_setting' END as status
+FROM pg_proc p
+WHERE p.pronamespace = 'public'::regnamespace
+  AND p.proname IN ('protect_post_fields_insert', 'protect_post_fields_update',
+                    'protect_comment_fields_update', 'handle_like_counters',
+                    'handle_comment_counters', 'handle_comment_like_counters',
+                    'handle_view_counter', 'handle_link_click_counter')
+ORDER BY p.proname;
+
+-- ============================================================================
+-- TESTE 30: RESUMO FINAL
+-- ============================================================================
+SELECT 'TESTE 30: RESUMO - Todas as correções online aplicadas' as teste;
 
 SELECT
   'gin_trgm_ops qualificado' as correcao,
@@ -311,13 +371,14 @@ SELECT 'search_posts usa $1 (não $0)',
       AND prosrc NOT LIKE '%$0%'
   ) THEN 'OK' ELSE 'FALHA' END
 UNION ALL
-SELECT 'create_first_admin sem GRANT para authenticated/anon',
-  CASE WHEN NOT EXISTS (
+SELECT 'create_first_admin sem GRANT para authenticated/anon + assinatura TEXT',
+  CASE WHEN EXISTS (
     SELECT 1 FROM pg_proc p
-    JOIN pg_namespace n ON n.oid = p.pronamespace
     WHERE p.proname = 'create_first_admin'
-      AND n.nspname = 'public'
-      AND has_function_privilege('authenticated', p.oid, 'EXECUTE')
+      AND p.pronamespace = 'public'::regnamespace
+      AND p.proargtypes[0]::regtype = 'text'
+      AND NOT has_function_privilege('authenticated', p.oid, 'EXECUTE')
+      AND NOT has_function_privilege('anon', p.oid, 'EXECUTE')
   ) THEN 'OK' ELSE 'FALHA' END
 UNION ALL
 SELECT 'Contadores protegidos (sem GRANT direto - todas 9 funções)',
@@ -332,21 +393,41 @@ SELECT 'Contadores protegidos (sem GRANT direto - todas 9 funções)',
       AND has_function_privilege('authenticated', p.oid, 'EXECUTE')
   ) THEN 'OK' ELSE 'FALHA' END
 UNION ALL
-SELECT 'Novas funções de contador (share, comment_like)',
+SELECT 'Funções internas _internal_* existem e são restritas (9 funções)',
   CASE WHEN EXISTS (
     SELECT 1 FROM pg_proc
     WHERE pronamespace = 'public'::regnamespace
-      AND proname IN ('increment_post_share', 'increment_comment_like', 'decrement_comment_like')
+      AND proname LIKE '_internal_%'
+      AND prosecdef = true
+      AND NOT has_function_privilege('authenticated', oid, 'EXECUTE')
+      AND NOT has_function_privilege('anon', oid, 'EXECUTE')
   ) THEN 'OK' ELSE 'FALHA' END
 UNION ALL
-SELECT 'protect_post_fields inclui sponsored_until, moderation_notes, share_count',
+SELECT 'Triggers usam _internal_* (sem current_setting)',
+  CASE WHEN NOT EXISTS (
+    SELECT 1 FROM pg_trigger t
+    JOIN pg_proc p ON p.oid = t.tgfoid
+    WHERE tgname IN ('trigger_like_counters', 'trigger_comment_counters', 'trigger_comment_like_counters',
+                     'trigger_view_counter', 'trigger_link_click_counter')
+      AND p.prosrc LIKE '%current_setting%'
+  ) THEN 'OK' ELSE 'FALHA' END
+UNION ALL
+SELECT 'protect_post_fields sem current_setting, protege contadores',
   CASE WHEN EXISTS (
     SELECT 1 FROM pg_proc
-    WHERE proname = 'protect_post_fields_insert'
+    WHERE proname IN ('protect_post_fields_insert', 'protect_post_fields_update')
       AND pronamespace = 'public'::regnamespace
-      AND prosrc LIKE '%sponsored_until%'
-      AND prosrc LIKE '%moderation_notes%'
-      AND prosrc LIKE '%share_count%'
+      AND prosrc NOT LIKE '%current_setting%'
+      AND prosrc LIKE '%view_count := OLD.view_count%'
+      AND prosrc LIKE '%like_count := OLD.like_count%'
+  ) THEN 'OK' ELSE 'FALHA' END
+UNION ALL
+SELECT 'protect_comment_fields sem current_setting',
+  CASE WHEN EXISTS (
+    SELECT 1 FROM pg_proc
+    WHERE proname = 'protect_comment_fields_update'
+      AND pronamespace = 'public'::regnamespace
+      AND prosrc NOT LIKE '%current_setting%'
   ) THEN 'OK' ELSE 'FALHA' END
 UNION ALL
 SELECT 'protect_reports_update trigger existe',
@@ -363,13 +444,19 @@ SELECT 'protect_tags_update trigger existe',
     WHERE t.tgname = 'protect_tags_update_tags'
   ) THEN 'OK' ELSE 'FALHA' END
 UNION ALL
-SELECT 'Storage policies usam ILIKE',
+SELECT 'Buckets post-private e thumbnails são privados (public = false)',
+  CASE WHEN NOT EXISTS (
+    SELECT 1 FROM storage.buckets
+    WHERE id IN ('post-private', 'thumbnails') AND public = true
+  ) THEN 'OK' ELSE 'FALHA' END
+UNION ALL
+SELECT 'Storage policies usam correspondência exata (LIKE %/ || name)',
   CASE WHEN EXISTS (
     SELECT 1 FROM pg_policies
     WHERE schemaname = 'storage'
       AND tablename = 'objects'
       AND policyname IN ('Public read post-images', 'Public read post-videos')
-      AND qual ILIKE '%ilike%'
+      AND qual LIKE '%LIKE %/%|| storage.objects.name%'
   ) THEN 'OK' ELSE 'FALHA' END
 UNION ALL
 SELECT 'RLS policies verificam is_active/banned_at',
@@ -381,7 +468,7 @@ SELECT 'RLS policies verificam is_active/banned_at',
       AND qual LIKE '%is_active%'
   ) THEN 'OK' ELSE 'FALHA' END
 UNION ALL
-SELECT 'SECURITY DEFINER + search_path em funções',
+SELECT 'SECURITY DEFINER + search_path em funções críticas',
   CASE WHEN (
     SELECT count(*) FROM pg_proc
     WHERE pronamespace = 'public'::regnamespace
@@ -397,18 +484,27 @@ SELECT 'Integração TypeScript (RPCs compatíveis)',
   CASE WHEN EXISTS (
     SELECT 1 FROM pg_proc p
     WHERE p.pronamespace = 'public'::regnamespace
-      AND p.proname IN ('increment_post_view', 'increment_link_click', 'get_user_feed', 'search_posts')
+      AND p.proname IN ('increment_post_view', 'increment_link_click', 'get_user_feed', 'search_posts', 'is_admin', 'generate_slug')
   ) THEN 'OK' ELSE 'FALHA' END
 UNION ALL
-SELECT 'Testes anon/authenticated passam',
-  'PENDENTE - Execute manualmente' as status
+SELECT 'create_first_admin tem LOCK EXCLUSIVE + verifica email + permite promover',
+  CASE WHEN EXISTS (
+    SELECT 1 FROM pg_proc
+    WHERE proname = 'create_first_admin'
+      AND pronamespace = 'public'::regnamespace
+      AND prosrc LIKE '%LOCK TABLE%'
+      AND prosrc LIKE '%email_confirmed_at IS NOT NULL%'
+      AND prosrc LIKE '%v_existing_role <> ''admin''%'
+  ) THEN 'OK' ELSE 'FALHA' END
 UNION ALL
-SELECT 'create_first_admin restrito ao SQL Editor',
+SELECT 'REVOKE explícito create_first_admin para PUBLIC, anon, authenticated',
   CASE WHEN NOT EXISTS (
     SELECT 1 FROM pg_proc p
     WHERE p.proname = 'create_first_admin'
       AND p.pronamespace = 'public'::regnamespace
-      AND has_function_privilege('authenticated', p.oid, 'EXECUTE')
+      AND (has_function_privilege('authenticated', p.oid, 'EXECUTE')
+           OR has_function_privilege('anon', p.oid, 'EXECUTE')
+           OR has_function_privilege('public', p.oid, 'EXECUTE'))
   ) THEN 'OK' ELSE 'FALHA' END
 ORDER BY 1;
 

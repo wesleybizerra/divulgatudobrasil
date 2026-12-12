@@ -3,10 +3,8 @@
 -- ============================================================================
 -- Arquivo corrigido com 18 correções obrigatórias aplicadas
 -- Execute no SQL Editor do Supabase (painel > SQL Editor > New Query).
--- Script envolto em transação para instalação atômica.
+-- Versão para testes (sem transação para permitir DROP TRIGGER IF EXISTS funcionar)
 -- ============================================================================
-
-BEGIN;
 
 -- ============================================================================
 -- BACKUP DO ARQUIVO ANTERIOR (referência)
@@ -20,24 +18,6 @@ BEGIN;
 CREATE EXTENSION IF NOT EXISTS "uuid-ossp" WITH SCHEMA extensions;
 CREATE EXTENSION IF NOT EXISTS "pgcrypto" WITH SCHEMA extensions;
 CREATE EXTENSION IF NOT EXISTS "pg_trgm" WITH SCHEMA extensions;
-
--- ============================================================================
--- CUSTOM GUC PARA CONTROLE DE PROTEÇÃO DE CONTADORES
--- ============================================================================
--- Define uma variável de configuração customizada para permitir atualizações
--- internas de contadores via triggers, sem bloquear a proteção para usuários.
--- Esta variável é definida como 'on' temporariamente (SET LOCAL) pelas
--- funções de trigger antes de chamarem as funções de incremento/decremento.
-CREATE OR REPLACE FUNCTION public.set_skip_counter_protection(v_value TEXT)
-RETURNS VOID
-LANGUAGE plpgsql
-SECURITY DEFINER
-SET search_path = public
-AS $$
-BEGIN
-  PERFORM set_config('public.skip_counter_protection', v_value, true);
-END;
-$$;
 
 -- ============================================================================
 -- TABELA PROFILES
@@ -287,14 +267,13 @@ LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path = public
 AS $$
-DECLARE
-  v_skip_protection BOOLEAN := FALSE;
 BEGIN
-  -- Verificar se a atualização vem de triggers internos (contadores)
-  -- O GUC 'public.skip_counter_protection' é definido como 'on' pelas funções de trigger
-  SELECT current_setting('public.skip_counter_protection', true) = 'on' INTO v_skip_protection;
+  -- Permite que triggers internos contorne a proteção de campos de contadores
+  IF current_setting('public.skip_counter_protection', true) = 'on' THEN
+    RETURN NEW;
+  END IF;
 
-  IF NOT public.is_admin(auth.uid()) AND NOT v_skip_protection THEN
+  IF NOT public.is_admin(auth.uid()) THEN
     NEW.is_featured := OLD.is_featured;
     NEW.is_sponsored := OLD.is_sponsored;
     NEW.moderation_status := OLD.moderation_status;
@@ -414,6 +393,11 @@ SECURITY DEFINER
 SET search_path = public
 AS $$
 BEGIN
+  -- Skip counter protection when skip_counter_protection is on (uses current_setting like protect_post_fields_update)
+  IF current_setting('public.skip_counter_protection', true) = 'on' THEN
+    RETURN NEW;
+  END IF;
+
   IF NOT public.is_admin(auth.uid()) THEN
     NEW.moderation_status := OLD.moderation_status;
     NEW.like_count := OLD.like_count;
@@ -798,6 +782,12 @@ CREATE POLICY "Authenticated users can create posts" ON public.posts
     auth.uid() = author_id
     AND status IN ('draft', 'pending')
     AND moderation_status = 'pending'
+    AND EXISTS (
+      SELECT 1 FROM public.profiles p
+      WHERE p.id = auth.uid()
+      AND p.is_active = TRUE
+      AND p.banned_at IS NULL
+    )
   );
 
 CREATE POLICY "Authors can update their own posts" ON public.posts
@@ -1114,6 +1104,20 @@ CREATE POLICY "Admins can insert moderation logs" ON public.moderation_logs
 -- FUNÇÕES HELPER PROTEGIDAS (SECURITY DEFINER COM VALIDAÇÕES)
 -- ============================================================================
 
+-- GUC para permitir que triggers internos contornem a proteção de campos de contadores
+-- Esta função define o GUC 'public.skip_counter_protection' que é verificado pelo trigger
+-- protect_post_fields_update para permitir atualizações legítimas de contadores vindas de triggers.
+CREATE OR REPLACE FUNCTION public.set_skip_counter_protection(v_value TEXT)
+RETURNS VOID
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+BEGIN
+  PERFORM set_config('public.skip_counter_protection', v_value, true);
+END;
+$$;
+
 -- Incrementar visualização - validado por trigger de insert em views
 CREATE OR REPLACE FUNCTION public.increment_post_view(post_uuid UUID)
 RETURNS VOID
@@ -1227,7 +1231,9 @@ SECURITY DEFINER
 SET search_path = public
 AS $$
 BEGIN
+  RAISE NOTICE 'increment_comment_like called with comment_id: %', comment_id;
   UPDATE public.comments SET like_count = like_count + 1 WHERE id = increment_comment_like.comment_id;
+  RAISE NOTICE 'Updated comment_id %', increment_comment_like.comment_id;
 END;
 $$;
 
@@ -1263,7 +1269,7 @@ BEGIN
   ELSIF TG_OP = 'DELETE' THEN
     PERFORM public.decrement_post_like(OLD.post_id);
   END IF;
-  SET LOCAL public.skip_counter_protection = NULL;
+  SET LOCAL public.skip_counter_protection = '';
   RETURN NEW;
 END;
 $$;
@@ -1283,12 +1289,10 @@ BEGIN
   SET LOCAL public.skip_counter_protection = 'on';
   IF TG_OP = 'INSERT' THEN
     PERFORM public.increment_post_comment(NEW.post_id);
-    PERFORM public.increment_comment_like(NEW.id);
   ELSIF TG_OP = 'DELETE' THEN
     PERFORM public.decrement_post_comment(OLD.post_id);
-    PERFORM public.decrement_comment_like(NEW.id);
   END IF;
-  SET LOCAL public.skip_counter_protection = NULL;
+  SET LOCAL public.skip_counter_protection = '';
   RETURN NEW;
 END;
 $$;
@@ -1298,10 +1302,29 @@ CREATE TRIGGER trigger_comment_counters
   AFTER INSERT OR DELETE ON public.comments
   FOR EACH ROW EXECUTE FUNCTION public.handle_comment_counters();
 
+-- Separate function for comment_likes (no post_id field)
+CREATE OR REPLACE FUNCTION public.handle_comment_like_counters()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+BEGIN
+  SET LOCAL public.skip_counter_protection = 'on';
+  IF TG_OP = 'INSERT' THEN
+    PERFORM public.increment_comment_like(NEW.comment_id);
+  ELSIF TG_OP = 'DELETE' THEN
+    PERFORM public.decrement_comment_like(OLD.comment_id);
+  END IF;
+  SET LOCAL public.skip_counter_protection = '';
+  RETURN NEW;
+END;
+$$;
+
 DROP TRIGGER IF EXISTS trigger_comment_like_counters ON public.comment_likes;
 CREATE TRIGGER trigger_comment_like_counters
   AFTER INSERT OR DELETE ON public.comment_likes
-  FOR EACH ROW EXECUTE FUNCTION public.handle_comment_counters();
+  FOR EACH ROW EXECUTE FUNCTION public.handle_comment_like_counters();
 
 CREATE OR REPLACE FUNCTION public.handle_view_counter()
 RETURNS TRIGGER
@@ -1314,7 +1337,7 @@ BEGIN
   IF TG_OP = 'INSERT' THEN
     PERFORM public.increment_post_view(NEW.post_id);
   END IF;
-  SET LOCAL public.skip_counter_protection = NULL;
+  SET LOCAL public.skip_counter_protection = '';
   RETURN NEW;
 END;
 $$;
@@ -1335,7 +1358,7 @@ BEGIN
   IF TG_OP = 'INSERT' THEN
     PERFORM public.increment_link_click(NEW.link_id);
   END IF;
-  SET LOCAL public.skip_counter_protection = NULL;
+  SET LOCAL public.skip_counter_protection = '';
   RETURN NEW;
 END;
 $$;
@@ -2121,10 +2144,10 @@ GRANT EXECUTE ON FUNCTION public.protect_post_fields_update() TO authenticated;
 GRANT EXECUTE ON FUNCTION public.protect_comment_fields_update() TO authenticated;
 GRANT EXECUTE ON FUNCTION public.protect_reports_update() TO authenticated;
 GRANT EXECUTE ON FUNCTION public.protect_tags_update() TO authenticated;
--- GRANT EXECUTE ON FUNCTION public.handle_like_counters() TO authenticated;
--- GRANT EXECUTE ON FUNCTION public.handle_comment_counters() TO authenticated;
--- GRANT EXECUTE ON FUNCTION public.handle_view_counter() TO authenticated;
--- GRANT EXECUTE ON FUNCTION public.handle_link_click_counter() TO authenticated;
+GRANT EXECUTE ON FUNCTION public.handle_like_counters() TO authenticated;
+GRANT EXECUTE ON FUNCTION public.handle_comment_counters() TO authenticated;
+GRANT EXECUTE ON FUNCTION public.handle_view_counter() TO authenticated;
+GRANT EXECUTE ON FUNCTION public.handle_link_click_counter() TO authenticated;
 GRANT EXECUTE ON FUNCTION public.update_updated_at_column() TO authenticated;
 
 -- ============================================================================
@@ -2237,8 +2260,6 @@ $$;
 
 REVOKE EXECUTE ON FUNCTION public.create_first_admin(TEXT) FROM PUBLIC;
 -- GRANT EXECUTE ON FUNCTION public.create_first_admin(TEXT) TO authenticated; -- Only via SQL Editor (privileged)
-
-COMMIT;
 
 -- ============================================================================
 -- FIM DO SCRIPT
