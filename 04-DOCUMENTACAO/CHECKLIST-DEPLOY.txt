@@ -1,0 +1,227 @@
+================================================================================
+DIVULGATUDO BRASIL - CHECKLIST PRÉ-DEPLOY
+================================================================================
+
+Use esta lista para verificar se tudo está pronto antes de fazer deploy
+no Netlify. Marque cada item conforme for completando.
+
+================================================================================
+✅ CÓDIGO E BUILD
+================================================================================
+
+[ ] Código commitado e pushado para repositório Git (GitHub/GitLab/Bitbucket)
+[ ] Build local funciona: `npm run build` sem erros
+[ ] Preview local funciona: `npm run preview` carrega corretamente
+[ ] TypeScript check passa: `npm run typecheck` (ou `npx tsc --noEmit`)
+[ ] ESLint passa: `npm run lint` sem erros críticos
+[ ] Testes unitários passam: `npm run test`
+[ ] Testes E2E passam: `npm run test:e2e` (opcional)
+[ ] Bundle size aceitável (< 500KB gzipped para JS principal)
+[ ] Nenhum console.log/debugger deixado no código de produção
+
+================================================================================
+✅ SUPABASE - BANCO DE DADOS
+================================================================================
+
+[ ] Projeto Supabase criado e ativo
+[ ] Schema SQL executado: INSTALAR-SUPABASE.sql (sem erros)
+[ ] 20+ tabelas criadas e visíveis no Table Editor
+[ ] Row Level Security (RLS) habilitado em todas as tabelas
+[ ] Políticas RLS configuradas corretamente
+[ ] Triggers e funções criados (updated_at, contadores, notificações)
+[ ] Dados iniciais inseridos (30 categorias, configurações do site)
+[ ] Extensões habilitadas: uuid-ossp, pgcrypto, pg_trgm
+[ ] Índices de performance criados
+[ ] Funções de busca (search_posts, get_user_feed) funcionando
+
+================================================================================
+✅ SUPABASE - AUTENTICAÇÃO
+================================================================================
+
+[ ] Provider Email habilitado
+[ ] Provider Google habilitado (OAuth credentials configuradas)
+[ ] Provider GitHub habilitado (OAuth credentials configuradas)
+[ ] Site URL configurada: https://seu-dominio.netlify.app
+[ ] Redirect URLs configuradas:
+  - https://seu-dominio.netlify.app/auth/callback
+  - http://localhost:5173/auth/callback (dev)
+[ ] Email confirmation: HABILITADO
+[ ] Email templates personalizados (opcional)
+[ ] SMTP configurado para emails transacionais (opcional, mas recomendado)
+
+================================================================================
+✅ SUPABASE - STORAGE
+================================================================================
+
+[ ] Bucket "avatars" criado (público, 5MB, image/*)
+[ ] Bucket "covers" criado (público, 10MB, image/*)
+[ ] Bucket "post-images" criado (público, 10MB, image/*)
+[ ] Bucket "post-videos" criado (público, 100MB, video/*)
+[ ] Bucket "thumbnails" criado (público, 5MB, image/*)
+[ ] Políticas aplicadas em TODOS os buckets:
+  - Public read access (SELECT)
+  - Authenticated users can upload (INSERT)
+  - Users can update own files (UPDATE)
+  - Users can delete own files (DELETE)
+[ ] CORS configurado se necessário
+
+================================================================================
+✅ NETLIFY - CONFIGURAÇÃO
+================================================================================
+
+[ ] Site conectado ao repositório Git
+[ ] Build command: `npm run build`
+[ ] Publish directory: `dist`
+[ ] Node version: 18 (ou 20) configurada
+[ ] netlify.toml presente na raiz do projeto
+[ ] Redirects configurados para SPA (/* → /index.html 200)
+[ ] Headers de segurança configurados
+[ ] Cache headers para assets estáticos
+
+================================================================================
+✅ NETLIFY - VARIÁVEIS DE AMBIENTE
+================================================================================
+
+[ ] VITE_SUPABASE_URL configurada
+[ ] VITE_SUPABASE_ANON_KEY configurada
+[ ] VITE_APP_URL configurada (URL de produção)
+[ ] VITE_APP_NAME configurada
+[ ] VITE_APP_SLOGAN configurada
+[ ] SUPABASE_SERVICE_ROLE_KEY configurada (escopo: Functions only)
+[ ] SUPABASE_JWT_SECRET configurada (se usar Functions)
+[ ] VITE_GA_MEASUREMENT_ID configurada (opcional)
+[ ] VITE_SENTRY_DSN configurada (opcional)
+
+================================================================================
+✅ DOMÍNIO E SSL
+================================================================================
+
+[ ] Domínio personalizado adicionado no Netlify
+[ ] Registros DNS configurados:
+  - A @ → 75.2.60.5
+  - CNAME www → seu-site.netlify.app
+[ ] HTTPS/SSL funcionando (certificado automático Let's Encrypt)
+[ ] Redirect HTTP → HTTPS ativo
+[ ] HSTS habilitado (opcional, via headers)
+
+================================================================================
+✅ FUNCIONALIDADES CRÍTICAS - TESTE MANUAL
+================================================================================
+
+Autenticação:
+[ ] Cadastro de novo usuário funciona
+[ ] Email de confirmação enviado e link funciona
+[ ] Login com email/senha funciona
+[ ] Login com Google funciona
+[ ] Login com GitHub funciona
+[ ] "Esqueci minha senha" envia email
+[ ] Redefinição de senha funciona
+[ ] Logout funciona
+[ ] Sessão persiste após refresh
+
+Perfil e Posts:
+[ ] Perfil público acessível em /@username
+[ ] Edição de perfil funciona (avatar, bio, links)
+[ ] Criação de post funciona (texto + imagem + vídeo + links + tags)
+[ ] Upload de imagens funciona (múltiplas)
+[ ] Upload de vídeo funciona
+[ ] Player YouTube/Shorts/Live funciona
+[ ] Tags funcionam (criação, seleção, exibição)
+[ ] Links externos funcionam (YouTube, Instagram, etc.)
+[ ] Categorias funcionam (seleção, exibição)
+
+Feed e Busca:
+[ ] Feed carrega posts com scroll infinito
+[ ] Filtros funcionam (categoria, autor, ordenação)
+[ ] Busca full-text funciona
+[ ] Filtros de busca funcionam
+[ ] Paginação/load more funciona
+
+Interações:
+[ ] Curtir/descurtir post funciona
+[ ] Comentar funciona (com respostas)
+[ ] Curtir comentário funciona
+[ ] Seguir/deixar de seguir funciona
+[ ] Favoritar funciona
+[ ] Compartilhar (copy link) funciona
+[ ] Denunciar funciona
+[ ] Notificações aparecem em tempo real
+
+Admin:
+[ ] Painel admin acessível apenas para admins
+[ ] Lista de usuários com ações (ban, role, delete)
+[ ] Lista de posts com moderação
+[ ] Gerenciar categorias funciona
+[ ] Gerenciar denúncias funciona
+[ ] Configurações do site funcionam
+
+================================================================================
+✅ SEO E PERFORMANCE
+================================================================================
+
+[ ] Meta tags dinâmicas nas páginas (title, description, OG)
+[ ] Sitemap.xml gerado e acessível
+[ ] Robots.txt configurado
+[ ] Canonical URLs corretas
+[ ] Structured data (JSON-LD) para posts
+[ ] Imagens com alt text
+[ ] Lazy loading de imagens funcionando
+[ ] Code splitting funcionando (rotas lazy loaded)
+[ ] Compressão gzip/brotli ativa no Netlify
+[ ] Cache headers para assets (1 ano para hashed files)
+[ ] Core Web Vitals aceitáveis (LCP < 2.5s, FID < 100ms, CLS < 0.1)
+
+================================================================================
+✅ ACESSIBILIDADE
+================================================================================
+
+[ ] Navegação por teclado funciona
+[ ] Labels em todos os inputs
+[ ] Contraste de cores adequado (WCAG AA)
+[ ] Focus indicators visíveis
+[ ] ARIA labels onde necessário
+[ ] Alt text em imagens
+[ ] Heading hierarchy correta (h1 → h2 → h3)
+[ ] Skip to main content link
+[ ] Modo escuro/claro respeita prefers-color-scheme
+
+================================================================================
+✅ PÓS-DEPLOY (APÓS PRIMEIRO DEPLOY)
+================================================================================
+
+[ ] Site carrega na URL de produção
+[ ] Todas as rotas funcionam (refresh não dá 404)
+[ ] Autenticação funciona em produção
+[ ] Upload de arquivos funciona em produção
+[ ] Emails transacionais chegam (confirmação, reset senha)
+[ ] OAuth redirects funcionam (Google, GitHub)
+[ ] Painel admin acessível
+[ ] Analytics/tracking funcionando (se configurado)
+[ ] Error tracking funcionando (se configurado - Sentry)
+[ ] Backup do banco configurado (Supabase Pro: daily backups)
+
+================================================================================
+✅ MONITORAMENTO CONTÍNUO
+================================================================================
+
+[ ] Alertas de erro configurados (Netlify + Sentry)
+[ ] Monitoramento de uptime (opcional: UptimeRobot, Pingdom)
+[ ] Logs de build Netlify revisados semanalmente
+[ ] Métricas Supabase monitoradas (conexões, storage, bandwidth)
+[ ] Renovação de SSL automática verificada
+[ ] Atualizações de dependências agendadas (Dependabot/Renovate)
+
+================================================================================
+🚀 DEPLOY APROVADO
+================================================================================
+
+Data: _______________
+Responsável: _______________
+Assinatura: _______________
+
+================================================================================
+OBSERVAÇÕES
+================================================================_____________________________________________________
+________________________________________________________________________________
+________________________________________________________________________________
+________________________________________________________________________________
