@@ -1,13 +1,13 @@
-import { useState, useEffect } from 'react';
+import { Link } from 'react-router-dom';
+import { Play, Star } from 'lucide-react';
+import { useState,useEffect } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useSupabase } from '../contexts/SupabaseContext';
-import { postsService, categoriesService, tagsService } from '../services/supabase';
-import type { Category, Tag, SearchFilters } from '../types';
-import { Post } from '../types';
-import { motion, AnimatePresence } from 'framer-motion';
-import { Heart, MessageSquare, Share2, Bookmark, Flag, MoreHorizontal, User, Calendar, Globe, MapPin, Link2, ExternalLink, UserCircle, BarChart, TrendingUp, Download, Settings, Plus, Edit, Trash2, CheckCircle, AlertCircle, Info, Loader2, ChevronDown, ChevronUp, Filter, X, Grid, List, LayoutGrid, Video, Image, Package, Briefcase, Users, Search as SearchIcon, Tag as TagIcon, X as XIcon } from 'lucide-react';
-import { formatDistanceToNow } from 'date-fns';
-import { toast } from '../components/ui/toast';
+import { postsService,categoriesService,tagsService } from '../services/supabase';
+import type { Category,Tag,SearchFilters } from '../types';
+import { type Post } from '../types';
+import { motion,AnimatePresence } from 'framer-motion';
+import { Heart,MessageSquare,User,Globe,MapPin,Loader2,Filter,Search as SearchIcon,Tag as TagIcon } from 'lucide-react';
 
 const SORT_OPTIONS = [
   { value: 'relevance', label: 'Relevância' },

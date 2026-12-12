@@ -1,10 +1,10 @@
-import { useState, useEffect } from 'react';
+import { useState,useEffect } from 'react';
 import { useParams } from 'react-router-dom';
 import { useSupabase } from '../contexts/SupabaseContext';
-import { profilesService, likesService, commentsService } from '../services/supabase';
-import { Post, Profile as ProfileType } from '../types';
+import { profilesService,likesService,commentsService } from '../services/supabase';
+import type { Post, Profile as ProfileType } from '../types';
 import { motion } from 'framer-motion';
-import { Heart, MessageSquare, Share2, Bookmark, Flag, MoreHorizontal, User, Calendar, Globe, MapPin, Link2, ExternalLink, UserCircle, BarChart, TrendingUp, Download, Settings, Plus, Edit, Trash2, CheckCircle, AlertCircle, Info } from 'lucide-react';
+import { Heart,Calendar,Globe,MapPin,UserCircle } from 'lucide-react';
 import { formatDistanceToNow } from 'date-fns';
 import { supabase } from '../services/supabase';
 import { useToast } from '../components/ui/Toaster';

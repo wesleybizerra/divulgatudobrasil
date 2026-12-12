@@ -1,6 +1,6 @@
 import { Outlet } from 'react-router-dom';
 import { useSupabase } from '../contexts/SupabaseContext';
-import { useState, useEffect } from 'react';
+import { useState,useEffect } from 'react';
 import { Header } from './Header';
 import { Footer } from './Footer';
 

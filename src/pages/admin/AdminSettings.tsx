@@ -1,8 +1,7 @@
-import { useState, useEffect } from 'react';
+import { useState,useEffect } from 'react';
 import { useSupabase } from '../../contexts/SupabaseContext';
-import { supabase } from '../../services/supabase';
 import { motion } from 'framer-motion';
-import { Shield, Eye } from 'lucide-react';
+import { Shield,Eye } from 'lucide-react';
 import { useToast } from '../../components/ui/Toaster';
 
 export default function AdminSettings() {

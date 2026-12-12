@@ -1,6 +1,6 @@
-import React, { useState, useEffect } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
-import { X, CheckCircle, AlertCircle, Info } from 'lucide-react';
+import React,{ useState,useEffect } from 'react';
+import { motion,AnimatePresence } from 'framer-motion';
+import { X,CheckCircle,AlertCircle,Info } from 'lucide-react';
 
 type ToastType = 'success' | 'error' | 'info' | 'warning';
 

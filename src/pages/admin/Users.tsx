@@ -1,9 +1,7 @@
-import { useState, useEffect } from 'react';
+import { useState,useEffect } from 'react';
 import { useSupabase } from '../../contexts/SupabaseContext';
-import { profilesService } from '../../services/supabase';
-import { User } from '../types';
 import { motion } from 'framer-motion';
-import { Users, UserCircle, UserCheck, UserX, Shield, Bell, BellOff, Edit, AlertCircle } from 'lucide-react';
+import { Users,UserCircle,Edit,AlertCircle } from 'lucide-react';
 import { toast } from '../../components/ui/toast';
 
 export default function AdminUsers() {

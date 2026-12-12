@@ -1,17 +1,16 @@
-import { useState, useEffect } from 'react';
+import { useState,useEffect } from 'react';
 import { Link } from 'react-router-dom';
-import { motion, AnimatePresence } from 'framer-motion';
-import {
-  Search, ArrowRight, Play, Heart, MessageSquare, Share2, Users,
-  Star, TrendingUp, Globe, Zap, Shield, Award, LayoutGrid,
-  Youtube, Instagram, Tiktok, Facebook, Twitch, Music, Gamepad2,
-  BookOpen, Briefcase, Package, Calendar, Camera, Palette,
-  MapPin, Smartphone, Globe as GlobeIcon, MoreHorizontal,
-  ChevronRight, Loader2, ExternalLink,
-  Film, Clapperboard, Cpu, GraduationCap, Smile, Trophy, Newspaper, Rocket, BarChart, Wrench, Shirt, Sparkles, Utensils, PenTool
+import { motion } from 'framer-motion';
+import {Image, 
+Search,Play,Heart,MessageSquare,Users,
+Star,TrendingUp,Globe,Zap,Shield,Award,LayoutGrid,
+Youtube,Instagram,Music,Gamepad2,
+BookOpen,Briefcase,Package,Calendar,Camera,Palette,
+MapPin,Smartphone,Globe as GlobeIcon,MoreHorizontal,
+ChevronRight,Film,Clapperboard,Cpu,GraduationCap,Smile,Trophy,Newspaper,Rocket,BarChart,Wrench,Shirt,Sparkles,Utensils,PenTool
 } from 'lucide-react';
-import { postsService, categoriesService } from '../services/supabase';
-import { Category, Post } from '../types';
+import { postsService,categoriesService } from '../services/supabase';
+import { type Category,type Post } from '../types';
 
 const categoryIcons: Record<string, React.ComponentType<{ className?: string }>> = {
   youtube: Youtube,
@@ -57,7 +56,7 @@ const featuredCategories = [
   { slug: 'humor', label: 'Humor', color: '#F59E0B' },
 ];
 
-function CategoryCard({ category, color }: { category: string; label: string; color: string }) {
+function CategoryCard({ category, label, color }: { category: string; label: string; color: string }) {
   const Icon = categoryIcons[category] || MoreHorizontal;
   return (
     <Link

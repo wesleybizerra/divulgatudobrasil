@@ -1,9 +1,9 @@
-import { useState, useEffect } from 'react';
+import { useState,useEffect } from 'react';
 import { useSupabase } from '../contexts/SupabaseContext';
-import { postsService, profilesService } from '../services/supabase';
-import { Post, Profile } from '../types';
+import { postsService,profilesService } from '../services/supabase';
+import { type Post } from '../types';
 import { motion } from 'framer-motion';
-import { Heart, MessageSquare, Share2, Bookmark, Flag, MoreHorizontal, User, Calendar, Globe, MapPin, Link2, ExternalLink, UserCircle, BarChart, TrendingUp, Download, Settings, Plus, Edit, Trash2, CheckCircle, AlertCircle, Info } from 'lucide-react';
+import { Heart,MessageSquare,Calendar,Globe,BarChart,TrendingUp,Plus,Edit,Trash2 } from 'lucide-react';
 import { formatDistanceToNow } from 'date-fns';
 
 export default function Dashboard() {

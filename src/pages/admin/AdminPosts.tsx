@@ -1,7 +1,7 @@
-import { useState, useEffect } from 'react';
+import { useState,useEffect } from 'react';
 import { useSupabase } from '../../contexts/SupabaseContext';
 import { motion } from 'framer-motion';
-import { Search, MoreVertical, Trash2, Edit, Eye, Flag, Loader2, CheckCircle, XCircle } from 'lucide-react';
+import { Search,Trash2,Edit,Eye,Flag,CheckCircle,XCircle } from 'lucide-react';
 import { useToast } from '../../components/ui/Toaster';
 
 interface AdminPost {

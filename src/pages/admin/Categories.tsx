@@ -1,9 +1,8 @@
-import { useState, useEffect } from 'react';
+import { useState,useEffect } from 'react';
 import { useSupabase } from '../../contexts/SupabaseContext';
-import { categoriesService } from '../../services/supabase';
-import { Category } from '../../types';
+import type { Category } from '../../types';
 import { motion } from 'framer-motion';
-import { LayoutGrid, Plus, Edit, Trash2, CheckCircle, AlertCircle, Info, X, Settings, Download, Upload, Eye, EyeOff, Lock, Unlock, UserCheck, UserX, Shield, Bell, BellOff } from 'lucide-react';
+import { LayoutGrid,Edit,Trash2 } from 'lucide-react';
 import { toast } from '../../components/ui/toast';
 
 export default function AdminCategories() {
@@ -85,7 +84,7 @@ export default function AdminCategories() {
           </div>
         ) : (
           <div className="space-y-6">
-            {categories.length > 0 ? (
+            {categories.length > 0 && (
               <motion.div className="space-y-6">
                 {categories.map((category, index) => (
                   <motion.div
@@ -134,7 +133,7 @@ export default function AdminCategories() {
                   </motion.div>
                 ))}
               </motion.div>
-            </div>
+            )}
           </div>
         )}
       </div>

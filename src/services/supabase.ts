@@ -1,30 +1,22 @@
 // DivulgaTudo Brasil - Supabase Service Layer
-import { createClient, SupabaseClient, PostgrestError } from '@supabase/supabase-js';
+import { createClient,PostgrestError } from '@supabase/supabase-js';
 import type {
-  Profile,
-  Category,
-  Tag,
-  Post,
-  PostMedia,
-  PostLink,
-  Like,
-  Comment,
-  Follow,
-  Favorite,
-  Notification,
-  Report,
-  View,
-  LinkClick,
-  BlockedUser,
-  UserRole,
-  SiteSetting,
-  FeaturedPost,
-  Advertisement,
-  SearchFilters,
-  FeedFilters,
-  YouTubeVideoInfo,
-  PaginatedResponse,
-  ApiResponse,
+Profile,
+Category,
+Tag,
+Post,
+PostMedia,
+PostLink,
+Like,
+Comment,
+Follow,
+Favorite,
+Notification,
+Report,SearchFilters,
+FeedFilters,
+YouTubeVideoInfo,
+PaginatedResponse,
+ApiResponse
 } from '../types';
 
 const supabaseUrl = import.meta.env.VITE_SUPABASE_URL || 'https://your-project.supabase.co';

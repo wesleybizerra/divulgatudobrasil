@@ -1,17 +1,14 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState,useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useSupabase } from '../contexts/SupabaseContext';
-import { postsService, categoriesService, tagsService, postMediaService, postLinksService, youtubeService } from '../services/supabase';
-import { Category, Tag, PostMedia, PostLink } from '../types';
-import { useForm, FieldArray, useFieldArray } from 'react-hook-form';
+import { postsService,categoriesService,tagsService,postMediaService,postLinksService,youtubeService } from '../services/supabase';
+import { type Category } from '../types';
+import { useForm,FieldArray,useFieldArray } from 'react-hook-form';
 import { z } from 'zod';
 import { zodResolver } from '@hookform/resolvers/zod';
 import {
-  Plus, X, Image, Video, Globe, Link2, Loader2, Save, Send,
-  MessageSquare, Tag as TagIcon, MapPin, MousePointer2,
-  Youtube, Smartphone, Zap, ChevronDown, ChevronUp,
-  Eye, Edit, Trash2, Download, Copy, CheckCircle,
-  AlertCircle, Info, Instagram, Facebook, Twitch, Mail
+X,Image,Video,Globe,Link2,Loader2,Save,Send,
+MessageSquare,Tag as TagIcon,MapPin,Youtube,Smartphone,Instagram,Facebook,Twitch,Mail
 } from 'lucide-react';
 import { toast } from '../components/ui/toast';
 

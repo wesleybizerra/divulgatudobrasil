@@ -1,8 +1,8 @@
 import { useEffect } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useNavigate,useSearchParams } from 'react-router-dom';
 import { useSupabase } from '../../contexts/SupabaseContext';
 import { motion } from 'framer-motion';
-import { Loader2, CheckCircle, AlertCircle, ArrowRight } from 'lucide-react';
+import { Loader2,CheckCircle,AlertCircle,ArrowRight } from 'lucide-react';
 
 export default function AuthCallback() {
   const { supabase } = useSupabase();

@@ -1,8 +1,6 @@
-import { useState, useEffect } from 'react';
+import { useState,useEffect } from 'react';
 import { useSupabase } from '../../contexts/SupabaseContext';
-import { postsService } from '../../services/supabase';
-import { Post } from '../types';
-import { FileText, TrendingUp, Trash2, CheckCircle, AlertCircle, Info, X, Settings, Plus, Edit, Download, Settings as SettingsIcon } from 'lucide-react';
+import { FileText,TrendingUp,Edit } from 'lucide-react';
 import { motion } from 'framer-motion';
 import { toast } from '../../components/ui/toast';
 
@@ -85,7 +83,7 @@ export default function AdminPosts() {
           </div>
         ) : (
           <div className="space-y-6">
-            {posts.length > 0 ? (
+            {posts.length > 0 && (
               <div className="space-y-6">
                 {posts.map((post, index) => (
                   <motion.div
@@ -144,7 +142,7 @@ export default function AdminPosts() {
                   </motion.div>
                 ))}
               </div>
-            </div>
+            )}
           </div>
         )}
 

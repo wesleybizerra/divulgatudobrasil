@@ -1,16 +1,16 @@
-import { Link, useLocation } from 'react-router-dom';
-import { useSupabase } from '../contexts/SupabaseContext';
-import { useState, useEffect } from 'react';
-import { Menu, X, Search, Bell, User, LogOut, Plus, Sun, Moon, Settings } from 'lucide-react';
+import { Link,useLocation } from 'react-router-dom';
+import { useState,useEffect } from 'react';
+import { Menu,X,Search,Bell,User,LogOut,Plus,Sun,Moon,Settings } from 'lucide-react';
+import { useSupabase } from "../contexts/SupabaseContext";
 
 export function Header() {
-  const { user, signOut, supabase } = useSupabase();
+  const { user, signOut } = useSupabase();
   const location = useLocation();
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [isProfileOpen, setIsProfileOpen] = useState(false);
   const [isDark, setIsDark] = useState(false);
-  const [notifications, setNotifications] = useState(0);
   const [searchQuery, setSearchQuery] = useState('');
+  const [notifications, setNotifications] = useState(0);
 
   useEffect(() => {
     const saved = localStorage.getItem('theme');

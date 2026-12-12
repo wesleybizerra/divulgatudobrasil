@@ -1,8 +1,8 @@
 import { useState } from 'react';
-import { useNavigate, Link } from 'react-router-dom';
+import { useNavigate,Link } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
 import { motion } from 'framer-motion';
-import { ArrowLeft, Mail, AlertCircle, CheckCircle, Loader2 } from 'lucide-react';
+import { ArrowLeft,Mail,AlertCircle,CheckCircle,Loader2 } from 'lucide-react';
 import { useSupabase } from '../../contexts/SupabaseContext';
 import { useToast } from '../../components/ui/Toaster';
 

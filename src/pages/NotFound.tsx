@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom';
 import { motion } from 'framer-motion';
-import { Home, Search, ArrowLeft, Globe } from 'lucide-react';
+import { Home,Search,ArrowLeft,Globe } from 'lucide-react';
 
 export default function NotFound() {
   return (

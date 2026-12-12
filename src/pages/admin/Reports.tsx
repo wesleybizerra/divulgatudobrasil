@@ -1,9 +1,8 @@
-import { useState, useEffect } from 'react';
+import { useState,useEffect } from 'react';
 import { useSupabase } from '../../contexts/SupabaseContext';
-import { reportsService } from '../../services/supabase';
-import { Report } from '../../types';
+import type { Report } from '../../types';
 import { motion } from 'framer-motion';
-import { Flag, AlertCircle, CheckCircle, XCircle, MoreHorizontal, Search, Filter, Download, Upload, Eye, EyeOff, Lock, Unlock, UserCheck, UserX, Shield, Bell, BellOff } from 'lucide-react';
+import { Flag,AlertCircle,CheckCircle,XCircle } from 'lucide-react';
 import { toast } from '../../components/ui/toast';
 
 export default function AdminReports() {
@@ -79,11 +78,11 @@ export default function AdminReports() {
                 <div className="h-8 bg-gray-200 dark:bg-gray-700 rounded-xl" />
                 <div className="h-12 bg-gray-200 dark:bg-gray-700 rounded-xl" />
               </motion.div>
-            ))
+            ))}
           </div>
         ) : (
-          <div className="space-y-6">
-            {reports.length > 0 ? (
+          <><div className="space-y-6">
+            {reports.length > 0 && (
               <motion.div className="space-y-6">
                 {reports.map((report, index) => (
                   <motion.div
@@ -147,7 +146,7 @@ export default function AdminReports() {
                   </motion.div>
                 ))}
               </motion.div>
-            </div>
+            )}
           </div>
 
           <div className="bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 p-6">
@@ -179,7 +178,7 @@ export default function AdminReports() {
               />
             </div>
           </div>
-        )}
+          </>)}
       </div>
     </div>
   );

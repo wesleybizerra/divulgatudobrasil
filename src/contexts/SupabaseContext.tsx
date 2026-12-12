@@ -1,5 +1,5 @@
-import React, { createContext, useContext, useMemo } from 'react';
-import { createClient, SupabaseClient, User, Session } from '@supabase/supabase-js';
+import React,{ createContext,useContext,useMemo } from 'react';
+import { createClient,SupabaseClient,type User,type Session } from '@supabase/supabase-js';
 
 interface SupabaseContextType {
   supabase: SupabaseClient;

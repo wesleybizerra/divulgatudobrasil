@@ -2,12 +2,11 @@ import { Outlet } from 'react-router-dom';
 import { useSupabase } from '../contexts/SupabaseContext';
 import { Header } from './Header';
 import { Footer } from './Footer';
-import { useEffect, useState } from 'react';
+import { useEffect,useState } from 'react';
 
 export function AdminLayout() {
   const { user, supabase } = useSupabase();
   const [isSidebarOpen, setSidebarOpen] = useState(true);
-  const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     const checkAdmin = async () => {

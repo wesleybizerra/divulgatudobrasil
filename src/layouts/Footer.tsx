@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import { Facebook, Twitter, Instagram, Youtube, Github, Mail, Globe, Shield, FileText, Users, Heart, Star } from 'lucide-react';
+import { Facebook,Twitter,Instagram,Youtube,Github,Mail,Globe,Shield,Heart } from 'lucide-react';
 
 export function Footer() {
   const currentYear = new Date().getFullYear();

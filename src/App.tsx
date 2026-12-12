@@ -1,4 +1,5 @@
-import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
+import React from 'react';
+import { BrowserRouter,Routes,Route,Navigate } from 'react-router-dom';
 import { useSupabase } from './contexts/SupabaseContext';
 import { MainLayout } from './layouts/MainLayout';
 import { AdminLayout } from './layouts/AdminLayout';
@@ -23,7 +24,7 @@ import AdminCategories from './pages/admin/AdminCategories';
 import AdminReports from './pages/admin/AdminReports';
 import AdminSettings from './pages/admin/AdminSettings';
 import NotFound from './pages/NotFound';
-import { Toaster } from './components/ui/Toaster';
+import { ToastProvider } from './components/ui/Toaster';
 
 function PrivateRoute({ children }: { children: React.ReactNode }) {
   const { user, loading } = useSupabase();
@@ -84,6 +85,7 @@ function AdminRoute({ children }: { children: React.ReactNode }) {
 function App() {
   return (
     <BrowserRouter>
+      <ToastProvider>
       <Routes>
         <Route path="/" element={<MainLayout />}>
           <Route index element={<Home />} />
@@ -141,7 +143,7 @@ function App() {
         </Route>
         <Route path="*" element={<NotFound />} />
       </Routes>
-      <Toaster />
+      </ToastProvider>
     </BrowserRouter>
   );
 }

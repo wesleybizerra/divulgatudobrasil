@@ -1,11 +1,12 @@
-import { useState, useEffect } from 'react';
+import { useRef } from 'react';
+import { Link } from 'react-router-dom';
+import { Play, Smartphone, Zap } from 'lucide-react';
+import { useState,useEffect } from 'react';
 import { useSupabase } from '../contexts/SupabaseContext';
-import { postsService, categoriesService } from '../services/supabase';
-import { Post, Category, FeedFilters } from '../types';
-import { motion, AnimatePresence } from 'framer-motion';
-import { Heart, MessageSquare, Share2, Bookmark, Flag, MoreHorizontal, User, Calendar, Globe, MapPin, Link2, ExternalLink, UserCircle, BarChart, TrendingUp, Download, Settings, Plus, Edit, Trash2, CheckCircle, AlertCircle, Info, Loader2, ChevronDown, ChevronUp, Filter, X, Grid, List, LayoutGrid, Video, Image, Package, Briefcase, Users } from 'lucide-react';
-import { formatDistanceToNow } from 'date-fns';
-import { toast } from '../components/ui/toast';
+import { postsService,categoriesService } from '../services/supabase';
+import { type Post,type Category,type FeedFilters } from '../types';
+import { motion,AnimatePresence } from 'framer-motion';
+import { Heart,MessageSquare,Calendar,Globe,TrendingUp,Loader2,Filter,LayoutGrid,Video,Image,Package,Briefcase,Users } from 'lucide-react';
 
 const FILTER_OPTIONS: { value: FeedFilters['filter']; label: string; icon: React.ReactNode }[] = [
   { value: 'for_you', label: 'Para você', icon: <Users className="w-4 h-4" /> },

@@ -1,16 +1,12 @@
-import { useState, useEffect } from 'react';
-import { useParams, useNavigate, Link } from 'react-router-dom';
+import { useState,useEffect } from 'react';
+import { useParams,useNavigate,Link } from 'react-router-dom';
 import { useSupabase } from '../contexts/SupabaseContext';
-import { postsService, likesService, commentsService, favoritesService, profilesService, youtubeService, reportsService } from '../services/supabase';
-import { Post, Comment, Profile } from '../types';
-import { motion, AnimatePresence } from 'framer-motion';
+import { postsService,likesService,commentsService,favoritesService,profilesService,youtubeService,reportsService } from '../services/supabase';
+import { type Post,type Comment } from '../types';
+import { motion } from 'framer-motion';
 import { useForm } from 'react-hook-form';
 import {
-  Heart, MessageSquare, Share2, Bookmark, Flag, MoreHorizontal,
-  User, Calendar, Globe, MapPin, Link2, ExternalLink,
-  ChevronRight, Loader2, X, Edit, Trash2, CheckCircle,
-  Youtube, Smartphone, Zap, Play, ArrowLeft, Copy,
-  Bell, BellOff
+Heart,MessageSquare,Share2,Bookmark,Flag,User,Calendar,Globe,MapPin,Link2,ExternalLink,Youtube,Smartphone,Zap,Play,ArrowLeft
 } from 'lucide-react';
 import { formatDistanceToNow } from 'date-fns';
 import { toast } from '../components/ui/toast';

@@ -1,9 +1,8 @@
-import { useState, useEffect } from 'react';
-import { useNavigate, Link } from 'react-router-dom';
+import { useEffect } from 'react';
+import { useNavigate,Link } from 'react-router-dom';
 import { useSupabase } from '../../contexts/SupabaseContext';
 import { useForm } from 'react-hook-form';
 import { z } from 'zod';
-import { zodResolver } from '@hookform/resolvers/zod';
 
 const schema = z.object({
   email: z.string().email({ message: 'E-mail inválido' }),

@@ -1,25 +1,17 @@
-import { useState, useEffect } from 'react';
-import { useNavigate, Link } from 'react-router-dom';
+import { useState,useEffect } from 'react';
+import { useNavigate,Link } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
-import { motion } from 'framer-motion';
 import {
-  ArrowLeft,
-  User,
-  Mail,
-  MapPin,
-  Globe,
-  Link as LinkIcon,
-  Camera,
-  Save,
-  Loader2,
-  X,
-  Trash2,
-  AlertCircle,
-  CheckCircle
+ArrowLeft,
+User,MapPin,
+Globe,
+Link as LinkIcon,
+Camera,
+Save,
+Loader2
 } from 'lucide-react';
 import { useSupabase } from '../contexts/SupabaseContext';
 import { useToast } from '../components/ui/Toaster';
-import { supabase } from '../services/supabase';
 
 export default function EditProfile() {
   const { supabase, user, profile, refreshProfile } = useSupabase();

@@ -1,7 +1,8 @@
-import { useState, useEffect } from 'react';
+import { Link } from 'react-router-dom';
+import { useState,useEffect } from 'react';
 import { useSupabase } from '../../contexts/SupabaseContext';
 import { motion } from 'framer-motion';
-import { Search, MoreVertical, Trash2, Edit, Eye, Flag, Loader2, CheckCircle, XCircle, User, Shield, UserCheck, UserX, Loader1, Activity, TrendingUp, Users, MessageSquare, FileText, BarChart3, Archive } from 'lucide-react';
+import { AlertTriangle,Flag,Loader2,CheckCircle,XCircle,User,Shield,UserCheck,Activity,TrendingUp,Users,MessageSquare,FileText,BarChart3 } from 'lucide-react';
 import { useToast } from '../../components/ui/Toaster';
 
 interface AdminStats {
