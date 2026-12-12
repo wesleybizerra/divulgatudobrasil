@@ -22,6 +22,24 @@ CREATE EXTENSION IF NOT EXISTS "pgcrypto" WITH SCHEMA extensions;
 CREATE EXTENSION IF NOT EXISTS "pg_trgm" WITH SCHEMA extensions;
 
 -- ============================================================================
+-- CUSTOM GUC PARA CONTROLE DE PROTEÇÃO DE CONTADORES
+-- ============================================================================
+-- Define uma variável de configuração customizada para permitir atualizações
+-- internas de contadores via triggers, sem bloquear a proteção para usuários.
+-- Esta variável é definida como 'on' temporariamente (SET LOCAL) pelas
+-- funções de trigger antes de chamarem as funções de incremento/decremento.
+CREATE OR REPLACE FUNCTION public.set_skip_counter_protection(v_value TEXT)
+RETURNS VOID
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+BEGIN
+  PERFORM set_config('public.skip_counter_protection', v_value, true);
+END;
+$$;
+
+-- ============================================================================
 -- TABELA PROFILES
 -- ============================================================================
 CREATE TABLE IF NOT EXISTS public.profiles (
@@ -269,8 +287,14 @@ LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path = public
 AS $$
+DECLARE
+  v_skip_protection BOOLEAN := FALSE;
 BEGIN
-  IF NOT public.is_admin(auth.uid()) THEN
+  -- Verificar se a atualização vem de triggers internos (contadores)
+  -- O GUC 'public.skip_counter_protection' é definido como 'on' pelas funções de trigger
+  SELECT current_setting('public.skip_counter_protection', true) = 'on' INTO v_skip_protection;
+
+  IF NOT public.is_admin(auth.uid()) AND NOT v_skip_protection THEN
     NEW.is_featured := OLD.is_featured;
     NEW.is_sponsored := OLD.is_sponsored;
     NEW.moderation_status := OLD.moderation_status;
@@ -1233,11 +1257,13 @@ SECURITY DEFINER
 SET search_path = public
 AS $$
 BEGIN
+  SET LOCAL public.skip_counter_protection = 'on';
   IF TG_OP = 'INSERT' THEN
     PERFORM public.increment_post_like(NEW.post_id);
   ELSIF TG_OP = 'DELETE' THEN
     PERFORM public.decrement_post_like(OLD.post_id);
   END IF;
+  SET LOCAL public.skip_counter_protection = NULL;
   RETURN NEW;
 END;
 $$;
@@ -1254,6 +1280,7 @@ SECURITY DEFINER
 SET search_path = public
 AS $$
 BEGIN
+  SET LOCAL public.skip_counter_protection = 'on';
   IF TG_OP = 'INSERT' THEN
     PERFORM public.increment_post_comment(NEW.post_id);
     PERFORM public.increment_comment_like(NEW.id);
@@ -1261,6 +1288,7 @@ BEGIN
     PERFORM public.decrement_post_comment(OLD.post_id);
     PERFORM public.decrement_comment_like(NEW.id);
   END IF;
+  SET LOCAL public.skip_counter_protection = NULL;
   RETURN NEW;
 END;
 $$;
@@ -1282,9 +1310,11 @@ SECURITY DEFINER
 SET search_path = public
 AS $$
 BEGIN
+  SET LOCAL public.skip_counter_protection = 'on';
   IF TG_OP = 'INSERT' THEN
     PERFORM public.increment_post_view(NEW.post_id);
   END IF;
+  SET LOCAL public.skip_counter_protection = NULL;
   RETURN NEW;
 END;
 $$;
@@ -1301,9 +1331,11 @@ SECURITY DEFINER
 SET search_path = public
 AS $$
 BEGIN
+  SET LOCAL public.skip_counter_protection = 'on';
   IF TG_OP = 'INSERT' THEN
     PERFORM public.increment_link_click(NEW.link_id);
   END IF;
+  SET LOCAL public.skip_counter_protection = NULL;
   RETURN NEW;
 END;
 $$;
@@ -2068,9 +2100,9 @@ GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO anon, authenticated;
 
 -- Funções - apenas as necessárias
 GRANT EXECUTE ON FUNCTION public.is_admin(UUID) TO anon, authenticated;
-GRANT EXECUTE ON FUNCTION public.increment_post_view(UUID) TO authenticated;
-GRANT EXECUTE ON FUNCTION public.increment_post_share(UUID) TO authenticated;
-GRANT EXECUTE ON FUNCTION public.increment_link_click(UUID) TO authenticated;
+-- GRANT EXECUTE ON FUNCTION public.increment_post_view(UUID) TO authenticated;
+-- GRANT EXECUTE ON FUNCTION public.increment_post_share(UUID) TO authenticated;
+-- GRANT EXECUTE ON FUNCTION public.increment_link_click(UUID) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.generate_slug(TEXT) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.get_user_feed(INTEGER, INTEGER) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.search_posts(TEXT, TEXT, TEXT, TEXT, TEXT, TEXT, INTEGER, INTEGER) TO authenticated, anon;
@@ -2089,10 +2121,10 @@ GRANT EXECUTE ON FUNCTION public.protect_post_fields_update() TO authenticated;
 GRANT EXECUTE ON FUNCTION public.protect_comment_fields_update() TO authenticated;
 GRANT EXECUTE ON FUNCTION public.protect_reports_update() TO authenticated;
 GRANT EXECUTE ON FUNCTION public.protect_tags_update() TO authenticated;
-GRANT EXECUTE ON FUNCTION public.handle_like_counters() TO authenticated;
-GRANT EXECUTE ON FUNCTION public.handle_comment_counters() TO authenticated;
-GRANT EXECUTE ON FUNCTION public.handle_view_counter() TO authenticated;
-GRANT EXECUTE ON FUNCTION public.handle_link_click_counter() TO authenticated;
+-- GRANT EXECUTE ON FUNCTION public.handle_like_counters() TO authenticated;
+-- GRANT EXECUTE ON FUNCTION public.handle_comment_counters() TO authenticated;
+-- GRANT EXECUTE ON FUNCTION public.handle_view_counter() TO authenticated;
+-- GRANT EXECUTE ON FUNCTION public.handle_link_click_counter() TO authenticated;
 GRANT EXECUTE ON FUNCTION public.update_updated_at_column() TO authenticated;
 
 -- ============================================================================

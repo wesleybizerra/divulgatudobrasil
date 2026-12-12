@@ -443,13 +443,25 @@ export const postsService = {
   },
 
   async incrementView(postId: string): Promise<void> {
-    await supabase.rpc('increment_post_view', { post_uuid: postId });
+    // Insert into views table - trigger will increment view_count automatically
+    // This works because the views table has INSERT policy "System can insert views" WITH CHECK (TRUE)
+    const { error } = await supabase
+      .from('views')
+      .insert({ post_id: postId, session_id: crypto.randomUUID() });
+    if (error) {
+      console.error('Error recording view:', error);
+    }
   },
 
   async incrementClick(postId: string, linkId?: string): Promise<void> {
-    await supabase
+    // Insert into link_clicks table - trigger will increment click_count automatically
+    // This works because the link_clicks table has INSERT policy "System can insert link clicks" WITH CHECK (TRUE)
+    const { error } = await supabase
       .from('link_clicks')
-      .insert({ post_id: postId, link_id: linkId });
+      .insert({ post_id: postId, link_id: linkId, session_id: crypto.randomUUID() });
+    if (error) {
+      console.error('Error recording link click:', error);
+    }
   },
 };
 
@@ -564,7 +576,22 @@ export const postLinksService = {
   },
 
   async incrementClick(linkId: string): Promise<void> {
-    await supabase.rpc('increment_link_click', { link_uuid: linkId });
+    // Insert into link_clicks table - trigger will increment click_count automatically
+    // The link_id is the primary key we're updating
+    const { data: link } = await supabase
+      .from('post_links')
+      .select('post_id')
+      .eq('id', linkId)
+      .single();
+
+    if (link) {
+      const { error } = await supabase
+        .from('link_clicks')
+        .insert({ post_id: link.post_id, link_id: linkId, session_id: crypto.randomUUID() });
+      if (error) {
+        console.error('Error recording link click:', error);
+      }
+    }
   },
 };
 

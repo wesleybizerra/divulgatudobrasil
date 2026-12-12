@@ -42,34 +42,38 @@ SELECT has_function_privilege('authenticated', 'public.create_first_admin(text)'
        has_function_privilege('anon', 'public.create_first_admin(text)', 'EXECUTE') as has_grant_anon;
 
 -- ============================================================================
--- TESTE 5: Verificar funções de contador protegidas (sem GRANT para anon/authenticated)
+-- TESTE 5: Verificar TODAS as 9 funções de contador SEM GRANT para anon/authenticated
 -- ============================================================================
-SELECT 'TESTE 5: Funções de contador protegidas' as teste;
+SELECT 'TESTE 5: Funções de contador protegidas (todas as 9)' as teste;
 SELECT p.proname,
        has_function_privilege('authenticated', p.oid, 'EXECUTE') as grant_auth,
        has_function_privilege('anon', p.oid, 'EXECUTE') as grant_anon
 FROM pg_proc p
 WHERE p.proname IN (
-  'increment_post_like', 'decrement_post_like',
-  'increment_post_comment', 'decrement_post_comment'
+  'increment_post_view', 'increment_post_like', 'decrement_post_like',
+  'increment_post_comment', 'decrement_post_comment', 'increment_post_share',
+  'increment_link_click', 'increment_comment_like', 'decrement_comment_like'
 )
   AND p.pronamespace = 'public'::regnamespace
 ORDER BY p.proname;
 
 -- ============================================================================
--- TESTE 6: Verificar funções de contador com GRANT para authenticated
+-- TESTE 6: Verificar que NENHUMA função de contador tem GRANT
 -- ============================================================================
-SELECT 'TESTE 6: Funções de contador com GRANT' as teste;
-SELECT p.proname,
-       has_function_privilege('authenticated', p.oid, 'EXECUTE') as grant_auth
+SELECT 'TESTE 6: Confirmação - nenhuma função de contador tem GRANT' as teste;
+SELECT
+  CASE WHEN COUNT(*) = 0 THEN 'OK: Todas as funções de contador sem GRANT'
+       ELSE 'FALHA: ' || COUNT(*) || ' função(ões) ainda tem GRANT'
+  END as resultado
 FROM pg_proc p
 WHERE p.proname IN (
-  'increment_post_view', 'increment_post_share',
-  'increment_link_click', 'increment_comment_like',
-  'decrement_comment_like'
+  'increment_post_view', 'increment_post_like', 'decrement_post_like',
+  'increment_post_comment', 'decrement_post_comment', 'increment_post_share',
+  'increment_link_click', 'increment_comment_like', 'decrement_comment_like'
 )
   AND p.pronamespace = 'public'::regnamespace
-ORDER BY p.proname;
+  AND (has_function_privilege('authenticated', p.oid, 'EXECUTE')
+       OR has_function_privilege('anon', p.oid, 'EXECUTE'));
 
 -- ============================================================================
 -- TESTE 7: Verificar triggers de contadores
@@ -316,12 +320,15 @@ SELECT 'create_first_admin sem GRANT para authenticated/anon',
       AND has_function_privilege('authenticated', p.oid, 'EXECUTE')
   ) THEN 'OK' ELSE 'FALHA' END
 UNION ALL
-SELECT 'Contadores protegidos (sem GRANT direto)',
+SELECT 'Contadores protegidos (sem GRANT direto - todas 9 funções)',
   CASE WHEN NOT EXISTS (
     SELECT 1 FROM pg_proc p
     WHERE p.pronamespace = 'public'::regnamespace
-      AND p.proname IN ('increment_post_like', 'decrement_post_like',
-                        'increment_post_comment', 'decrement_post_comment')
+      AND p.proname IN (
+        'increment_post_view', 'increment_post_like', 'decrement_post_like',
+        'increment_post_comment', 'decrement_post_comment', 'increment_post_share',
+        'increment_link_click', 'increment_comment_like', 'decrement_comment_like'
+      )
       AND has_function_privilege('authenticated', p.oid, 'EXECUTE')
   ) THEN 'OK' ELSE 'FALHA' END
 UNION ALL

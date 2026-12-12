@@ -214,14 +214,12 @@ BEGIN
 
   FOREACH v_func IN ARRAY v_funcs
   LOOP
-    SELECT EXISTS (
-      SELECT 1 FROM information_schema.routine_privileges
-      WHERE routine_schema = 'public'
-      AND routine_name = v_func
-      AND grantee IN ('anon', 'authenticated')
-    ) INTO v_has_grant;
+    -- Verificar usando has_function_privilege para cada role
+    EXECUTE format('SELECT has_function_privilege(%L, %L, %L)', 'authenticated', 'public.' || v_func || '(UUID)', 'EXECUTE') INTO v_has_grant;
+    ASSERT v_has_grant = FALSE, 'Função ' || v_func || ' NÃO deve ter GRANT para authenticated';
 
-    ASSERT v_has_grant = FALSE, 'Função ' || v_func || ' NÃO deve ter GRANT para anon/authenticated';
+    EXECUTE format('SELECT has_function_privilege(%L, %L, %L)', 'anon', 'public.' || v_func || '(UUID)', 'EXECUTE') INTO v_has_grant;
+    ASSERT v_has_grant = FALSE, 'Função ' || v_func || ' NÃO deve ter GRANT para anon';
   END LOOP;
 
   RAISE NOTICE 'OK: Todas as 9 funções de contador SEM GRANT para anon/authenticated';
