@@ -161,7 +161,8 @@ test.describe('Category Detail Pages - All 30 Categories', () => {
       const url = page.url();
       expect(url).toContain(`/categoria/${slug}`);
 
-      // Should show category name or proper empty state
+      // Should show category name or proper empty state - wait for main to be rendered
+      await page.waitForSelector('main', { timeout: 15000 });
       const main = page.locator('main');
       await expect(main).toBeVisible();
 

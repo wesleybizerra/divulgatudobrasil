@@ -1,0 +1,140 @@
+# Instructions
+
+- Following Playwright test failed.
+- Explain why, be concise, respect Playwright best practices.
+- Provide a snippet of code with the fix, if possible.
+
+# Test info
+
+- Name: auth-flow.spec.ts >> Authentication Flow - Real Supabase >> Login & Profile Persistence >> should navigate to login page
+- Location: e2e\auth-flow.spec.ts:14:5
+
+# Error details
+
+```
+Error: page.goto: Could not connect to server
+Call log:
+  - navigating to "http://localhost:5173/login", waiting until "domcontentloaded"
+
+```
+
+# Test source
+
+```ts
+  1   | import { test, expect } from '@playwright/test';
+  2   | 
+  3   | test.describe('Authentication Flow - Real Supabase', () => {
+  4   |   test.setTimeout(120000);
+  5   | 
+  6   |   test.describe('Login & Profile Persistence', () => {
+  7   |     test('should show login button when not authenticated', async ({ page }) => {
+  8   |       await page.goto('/', { waitUntil: 'load', timeout: 60000 });
+  9   | 
+  10  |       const loginLink = page.locator('a[href="/login"]').first();
+  11  |       await expect(loginLink).toBeVisible({ timeout: 15000 });
+  12  |     });
+  13  | 
+  14  |     test('should navigate to login page', async ({ page }) => {
+> 15  |       await page.goto('/login', { waitUntil: 'domcontentloaded', timeout: 15000 });
+      |                  ^ Error: page.goto: Could not connect to server
+  16  |       await expect(page).toHaveURL(/\/login/);
+  17  |       const emailInput = page.locator('input[type="email"], input[name="email"]').first();
+  18  |       await expect(emailInput).toBeVisible();
+  19  |     });
+  20  |   });
+  21  | 
+  22  |   test.describe('Meu Perfil - Authenticated User', () => {
+  23  |     test.use({ storageState: { cookies: [], origins: [] } });
+  24  | 
+  25  |     test('should redirect to login when accessing /perfil without auth', async ({ page }) => {
+  26  |       await page.goto('/perfil', { waitUntil: 'domcontentloaded', timeout: 15000 });
+  27  |       // Should redirect to login or show login prompt
+  28  |       await expect(page).toHaveURL(/\/login/);
+  29  |     });
+  30  | 
+  31  |     test('should show profile page after login (requires manual auth)', async ({ page }) => {
+  32  |       // This test requires manual login - skip in CI
+  33  |       test.skip(true, 'Requires manual login with real credentials');
+  34  |     });
+  35  |   });
+  36  | });
+  37  | 
+  38  | test.describe('Admin Access Control', () => {
+  39  |   test.setTimeout(60000);
+  40  | 
+  41  |   test.describe('Non-Admin Users', () => {
+  42  |     test.beforeEach(async ({ page }) => {
+  43  |       await page.goto('/', { waitUntil: 'domcontentloaded', timeout: 30000 });
+  44  |       await page.context().clearCookies();
+  45  |       await page.evaluate(() => {
+  46  |         localStorage.clear();
+  47  |         sessionStorage.clear();
+  48  |       });
+  49  |       await page.waitForTimeout(500);
+  50  |     });
+  51  | 
+  52  |     test('should redirect non-admin from /admin to home', async ({ page }) => {
+  53  |       await page.goto('/admin', { waitUntil: 'domcontentloaded', timeout: 15000 });
+  54  |       await expect(page).toHaveURL('/');
+  55  |     });
+  56  | 
+  57  |     test('should redirect non-admin from /admin/users to home', async ({ page }) => {
+  58  |       await page.goto('/admin/users', { waitUntil: 'domcontentloaded', timeout: 15000 });
+  59  |       await expect(page).toHaveURL('/');
+  60  |     });
+  61  |   });
+  62  | 
+  63  |   test.describe('Admin User (wesleybizerra)', () => {
+  64  |     test.use({ storageState: { cookies: [], origins: [] } });
+  65  | 
+  66  |     test('should allow admin access to /admin dashboard', async ({ page }) => {
+  67  |       // This test requires manual login as admin - skip in CI
+  68  |       test.skip(true, 'Requires manual login as admin user wesleybizerra');
+  69  |     });
+  70  | 
+  71  |     test('should persist admin session after page refresh', async ({ page }) => {
+  72  |       test.skip(true, 'Requires manual login as admin user wesleybizerra');
+  73  |     });
+  74  | 
+  75  |     test('should access all admin sub-routes', async ({ page }) => {
+  76  |       test.skip(true, 'Requires manual login as admin user wesleybizerra');
+  77  |     });
+  78  |   });
+  79  | });
+  80  | 
+  81  | test.describe('Categories - 30 Real Categories', () => {
+  82  |   test.setTimeout(60000);
+  83  | 
+  84  |   test('should load /categorias with all 30 categories', async ({ page }) => {
+  85  |     await page.goto('/categorias', { waitUntil: 'domcontentloaded', timeout: 30000 });
+  86  | 
+  87  |     // Wait for categories to load - wait for the Categories page list element
+  88  |     await page.waitForSelector('[role="list"]', { timeout: 15000 });
+  89  | 
+  90  |     // Count category cards - look for links in the categories list
+  91  |     const categoryCards = page.locator('[role="list"] a[href^="/categoria/"]');
+  92  |     const count = await categoryCards.count();
+  93  | 
+  94  |     // Should have at least some categories (30 expected)
+  95  |     expect(count).toBeGreaterThan(0);
+  96  | 
+  97  |     // Verify no horizontal overflow
+  98  |     const bodyWidth = await page.evaluate(() => document.body.scrollWidth);
+  99  |     const windowWidth = await page.evaluate(() => window.innerWidth);
+  100 |     expect(bodyWidth).toBeLessThanOrEqual(windowWidth + 20); // Allow small margin
+  101 |   });
+  102 | 
+  103 |   test('should display category cards with proper structure', async ({ page }) => {
+  104 |     await page.goto('/categorias', { waitUntil: 'domcontentloaded', timeout: 30000 });
+  105 |     await page.waitForSelector('[role="list"] a[href^="/categoria/"]', { timeout: 15000 });
+  106 | 
+  107 |     const firstCard = page.locator('[role="list"] a[href^="/categoria/"]').first();
+  108 |     await expect(firstCard).toBeVisible();
+  109 | 
+  110 |     // Check card has name, post count, and icon area
+  111 |     await expect(firstCard.locator('h3, [class*="font-semibold"]')).toBeVisible();
+  112 |   });
+  113 | 
+  114 |   test('should search categories', async ({ page }) => {
+  115 |     await page.goto('/categorias', { waitUntil: 'domcontentloaded', timeout: 30000 });
+```

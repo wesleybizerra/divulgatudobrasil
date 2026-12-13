@@ -33,16 +33,6 @@ export default function AdminUsers() {
   const [editBanned, setEditBanned] = useState(false);
 
   useEffect(() => {
-    const checkLogin = async () => {
-      const { data } = await supabase.auth.getUser();
-      if (!data?.user) {
-        window.location.href = '/login';
-      }
-    };
-    checkLogin();
-  }, []);
-
-  useEffect(() => {
     const fetchUsers = async () => {
       setIsLoading(true);
       try {
@@ -185,212 +175,210 @@ export default function AdminUsers() {
   };
 
   return (
-    <div className="min-h-screen bg-gray-50 dark:bg-gray-950 p-6">
-      <div className="max-w-7xl mx-auto">
-        <div className="flex items-center justify-between mb-8">
-          <h1 className="text-3xl font-bold text-gray-900 dark:text-white">Usuários</h1>
-          <p className="text-gray-600 dark:text-gray-400">{users.length} usuários cadastrados</p>
+    <div className="space-y-6">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+        <h1 className="text-3xl font-bold text-gray-900 dark:text-white">Usuários</h1>
+        <p className="text-gray-600 dark:text-gray-400">{users.length} usuários cadastrados</p>
+      </div>
+
+      <div className="bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 overflow-hidden">
+        <div className="p-4 border-b border-gray-200 dark:border-gray-700 flex flex-col sm:flex-row gap-4">
+          <div className="flex-1 relative max-w-md">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400" />
+            <input
+              type="text"
+              placeholder="Buscar usuários..."
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              className="w-full pl-10 pr-4 py-2 border border-gray-300 dark:border-gray-700 rounded-lg bg-white dark:bg-gray-800 text-gray-900 dark:text-white placeholder-gray-400 focus:ring-2 focus:ring-primary-500 focus:border-transparent transition-all"
+            />
+          </div>
+          <select
+            value={selectedRole}
+            onChange={(e) => setSelectedRole(e.target.value)}
+            className="px-4 py-2 border border-gray-300 dark:border-gray-700 rounded-lg bg-white dark:bg-gray-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-primary-500 focus:border-transparent transition-all"
+          >
+            <option value="all">Todos os perfis</option>
+            <option value="admin">Administradores</option>
+            <option value="moderator">Moderadores</option>
+            <option value="user">Usuários</option>
+          </select>
         </div>
 
-        <div className="bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 overflow-hidden">
-          <div className="p-4 border-b border-gray-200 dark:border-gray-700 flex flex-col sm:flex-row gap-4">
-            <div className="flex-1 relative max-w-md">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400" />
-              <input
-                type="text"
-                placeholder="Buscar usuários..."
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                className="w-full pl-10 pr-4 py-2 border border-gray-300 dark:border-gray-700 rounded-lg bg-white dark:bg-gray-800 text-gray-900 dark:text-white placeholder-gray-400 focus:ring-2 focus:ring-primary-500 focus:border-transparent transition-all"
-              />
-            </div>
-            <select
-              value={selectedRole}
-              onChange={(e) => setSelectedRole(e.target.value)}
-              className="px-4 py-2 border border-gray-300 dark:border-gray-700 rounded-lg bg-white dark:bg-gray-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-primary-500 focus:border-transparent transition-all"
-            >
-              <option value="all">Todos os perfis</option>
-              <option value="admin">Administradores</option>
-              <option value="moderator">Moderadores</option>
-              <option value="user">Usuários</option>
-            </select>
+        {isLoading ? (
+          <div className="p-8 space-y-4">
+            {[1, 2, 3, 4, 5].map(i => (
+              <motion.div
+                key={i}
+                initial={{ opacity: 0, y: 10 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.3, delay: i * 0.1 }}
+                className="animate-pulse flex items-center gap-4 px-6 py-4 border-b border-gray-200 dark:border-gray-700"
+              >
+                <div className="w-10 h-10 bg-gray-200 dark:bg-gray-700 rounded-full" />
+                <div className="flex-1 space-y-2">
+                  <div className="h-4 bg-gray-200 dark:bg-gray-700 rounded w-1/4" />
+                  <div className="h-3 bg-gray-200 dark:bg-gray-700 rounded w-1/2" />
+                </div>
+                <div className="h-6 bg-gray-200 dark:bg-gray-700 rounded-full px-3 w-24" />
+              </motion.div>
+            ))}
           </div>
-
-          {isLoading ? (
-            <div className="p-8 space-y-4">
-              {[1, 2, 3, 4, 5].map(i => (
-                <motion.div
-                  key={i}
-                  initial={{ opacity: 0, y: 10 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ duration: 0.3, delay: i * 0.1 }}
-                  className="animate-pulse flex items-center gap-4 px-6 py-4 border-b border-gray-200 dark:border-gray-700"
-                >
-                  <div className="w-10 h-10 bg-gray-200 dark:bg-gray-700 rounded-full" />
-                  <div className="flex-1 space-y-2">
-                    <div className="h-4 bg-gray-200 dark:bg-gray-700 rounded w-1/4" />
-                    <div className="h-3 bg-gray-200 dark:bg-gray-700 rounded w-1/2" />
-                  </div>
-                  <div className="h-6 bg-gray-200 dark:bg-gray-700 rounded-full px-3 w-24" />
-                </motion.div>
-              ))}
-            </div>
-          ) : filteredUsers.length === 0 ? (
-            <div className="p-12 text-center text-gray-500 dark:text-gray-400">
-              Nenhum usuário encontrado
-            </div>
-          ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full">
-                <thead className="bg-gray-50 dark:bg-gray-900">
-                  <tr className="text-left text-sm font-semibold text-gray-600 dark:text-gray-400">
-                    <th className="px-6 py-4">Usuário</th>
-                    <th className="px-6 py-4 hidden md:table-cell">Perfil</th>
-                    <th className="px-6 py-4 hidden lg:table-cell">Posts</th>
-                    <th className="px-6 py-4 hidden lg:table-cell">Seguidores</th>
-                    <th className="px-6 py-4">Status</th>
-                    <th className="px-6 py-4 hidden md:table-cell">Último login</th>
-                    <th className="px-6 py-4">Ações</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-gray-200 dark:divide-gray-700">
-                  {filteredUsers.map((user, index) => (
-                    <motion.tr
-                      key={user.id}
-                      initial={{ opacity: 0, y: 10 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      transition={{ duration: 0.3, delay: index * 0.05 }}
-                      className={editingUser?.id === user.id ? 'bg-primary-50 dark:bg-primary-900/20' : ''}
-                    >
-                      <td className="px-6 py-4">
-                        <div className="flex items-center gap-3">
-                          <div className="w-10 h-10 rounded-full bg-primary-100 dark:bg-primary-900/30 flex items-center justify-center">
-                            <span className="text-primary-600 dark:text-primary-400 font-semibold">
-                              {user.full_name?.[0] || user.username?.[0] || user.email[0].toUpperCase()}
-                            </span>
-                          </div>
-                          <div>
-                            <p className="font-medium text-gray-900 dark:text-white">
-                              {user.full_name || user.username || 'Sem nome'}
-                            </p>
-                            <p className="text-sm text-gray-500 dark:text-gray-400">@{user.username || 'sem-usuario'}</p>
-                          </div>
+        ) : filteredUsers.length === 0 ? (
+          <div className="p-12 text-center text-gray-500 dark:text-gray-400">
+            Nenhum usuário encontrado
+          </div>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full">
+              <thead className="bg-gray-50 dark:bg-gray-900">
+                <tr className="text-left text-sm font-semibold text-gray-600 dark:text-gray-400">
+                  <th className="px-6 py-4">Usuário</th>
+                  <th className="px-6 py-4 hidden md:table-cell">Perfil</th>
+                  <th className="px-6 py-4 hidden lg:table-cell">Posts</th>
+                  <th className="px-6 py-4 hidden lg:table-cell">Seguidores</th>
+                  <th className="px-6 py-4">Status</th>
+                  <th className="px-6 py-4 hidden md:table-cell">Último login</th>
+                  <th className="px-6 py-4">Ações</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-gray-200 dark:divide-gray-700">
+                {filteredUsers.map((user, index) => (
+                  <motion.tr
+                    key={user.id}
+                    initial={{ opacity: 0, y: 10 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ duration: 0.3, delay: index * 0.05 }}
+                    className={editingUser?.id === user.id ? 'bg-primary-50 dark:bg-primary-900/20' : ''}
+                  >
+                    <td className="px-6 py-4">
+                      <div className="flex items-center gap-3">
+                        <div className="w-10 h-10 rounded-full bg-primary-100 dark:bg-primary-900/30 flex items-center justify-center">
+                          <span className="text-primary-600 dark:text-primary-400 font-semibold">
+                            {user.full_name?.[0] || user.username?.[0] || user.email[0].toUpperCase()}
+                          </span>
                         </div>
-                      </td>
-                      <td className="px-6 py-4 hidden md:table-cell">
-                        <span className={`inline-flex items-center gap-1 px-2 py-1 rounded-full text-xs font-medium ${
-                          user.is_admin ? 'bg-purple-100 dark:bg-purple-900/30 text-purple-700 dark:text-purple-300' :
-                          user.role === 'moderator' ? 'bg-blue-100 dark:bg-blue-900/30 text-blue-700 dark:text-blue-300' :
-                          'bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-300'
-                        }`}>
-                          {user.is_admin && <Shield className="w-3 h-3" />}
-                          {user.role === 'admin' ? 'Admin' : user.role === 'moderator' ? 'Moderador' : 'Usuário'}
+                        <div>
+                          <p className="font-medium text-gray-900 dark:text-white">
+                            {user.full_name || user.username || 'Sem nome'}
+                          </p>
+                          <p className="text-sm text-gray-500 dark:text-gray-400">@{user.username || 'sem-usuario'}</p>
+                        </div>
+                      </div>
+                    </td>
+                    <td className="px-6 py-4 hidden md:table-cell">
+                      <span className={`inline-flex items-center gap-1 px-2 py-1 rounded-full text-xs font-medium ${
+                        user.is_admin ? 'bg-purple-100 dark:bg-purple-900/30 text-purple-700 dark:text-purple-300' :
+                        user.role === 'moderator' ? 'bg-blue-100 dark:bg-blue-900/30 text-blue-700 dark:text-blue-300' :
+                        'bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-300'
+                      }`}>
+                        {user.is_admin && <Shield className="w-3 h-3" />}
+                        {user.role === 'admin' ? 'Admin' : user.role === 'moderator' ? 'Moderador' : 'Usuário'}
+                      </span>
+                      {user.is_banned && (
+                        <span className="ml-2 inline-flex items-center gap-1 px-2 py-1 rounded-full text-xs font-medium bg-red-100 dark:bg-red-900/30 text-red-700 dark:text-red-300">
+                          <UserX className="w-3 h-3" />
+                          Banido
                         </span>
-                        {user.is_banned && (
-                          <span className="ml-2 inline-flex items-center gap-1 px-2 py-1 rounded-full text-xs font-medium bg-red-100 dark:bg-red-900/30 text-red-700 dark:text-red-300">
+                      )}
+                    </td>
+                    <td className="px-6 py-4 hidden lg:table-cell text-gray-600 dark:text-gray-400">
+                      {user.posts_count}
+                    </td>
+                    <td className="px-6 py-4 hidden lg:table-cell text-gray-600 dark:text-gray-400">
+                      {user.followers_count}
+                    </td>
+                    <td className="px-6 py-4">
+                      <span className={`inline-flex items-center gap-1 px-2 py-1 rounded-full text-xs font-medium ${
+                        user.is_banned ? 'bg-red-100 dark:bg-red-900/30 text-red-700 dark:text-red-300' :
+                        'bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-300'
+                      }`}>
+                        {user.is_banned ? (
+                          <>
                             <UserX className="w-3 h-3" />
                             Banido
-                          </span>
-                        )}
-                      </td>
-                      <td className="px-6 py-4 hidden lg:table-cell text-gray-600 dark:text-gray-400">
-                        {user.posts_count}
-                      </td>
-                      <td className="px-6 py-4 hidden lg:table-cell text-gray-600 dark:text-gray-400">
-                        {user.followers_count}
-                      </td>
-                      <td className="px-6 py-4">
-                        <span className={`inline-flex items-center gap-1 px-2 py-1 rounded-full text-xs font-medium ${
-                          user.is_banned ? 'bg-red-100 dark:bg-red-900/30 text-red-700 dark:text-red-300' :
-                          'bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-300'
-                        }`}>
-                          {user.is_banned ? (
-                            <>
-                              <UserX className="w-3 h-3" />
-                              Banido
-                            </>
-                          ) : (
-                            <>
-                              <UserCheck className="w-3 h-3" />
-                              Ativo
-                            </>
-                          )}
-                        </span>
-                      </td>
-                      <td className="px-6 py-4 hidden md:table-cell text-sm text-gray-500 dark:text-gray-400">
-                        {user.last_sign_in_at ? formatDate(user.last_sign_in_at) : 'Nunca'}
-                      </td>
-                      <td className="px-6 py-4">
-                        {editingUser?.id === user.id ? (
-                          <div className="flex items-center gap-2">
-                            <select
-                              value={editRole}
-                              onChange={(e) => setEditRole(e.target.value)}
-                              className="px-2 py-1 border border-gray-300 dark:border-gray-700 rounded bg-white dark:bg-gray-800 text-sm"
-                            >
-                              <option value="user">Usuário</option>
-                              <option value="moderator">Moderador</option>
-                              <option value="admin">Admin</option>
-                            </select>
-                            <label className="flex items-center gap-1 text-sm">
-                              <input
-                                type="checkbox"
-                                checked={editAdmin}
-                                onChange={(e) => setEditAdmin(e.target.checked)}
-                                className="rounded border-gray-300 text-primary-600 focus:ring-primary-500"
-                              />
-                              Admin
-                            </label>
-                            <label className="flex items-center gap-1 text-sm">
-                              <input
-                                type="checkbox"
-                                checked={editBanned}
-                                onChange={(e) => setEditBanned(e.target.checked)}
-                                className="rounded border-gray-300 text-red-600 focus:ring-red-500"
-                              />
-                              Banido
-                            </label>
-                            <button
-                              onClick={handleSave}
-                              className="p-2 text-green-600 hover:bg-green-100 dark:hover:bg-green-900/30 rounded transition-colors"
-                              title="Salvar"
-                            >
-                              <Edit className="w-4 h-4" />
-                            </button>
-                            <button
-                              onClick={() => setEditingUser(null)}
-                              className="p-2 text-gray-600 hover:bg-gray-100 dark:hover:bg-gray-800 rounded transition-colors"
-                              title="Cancelar"
-                            >
-                              <X className="w-4 h-4" />
-                            </button>
-                          </div>
+                          </>
                         ) : (
-                          <div className="flex items-center gap-2">
-                            <button
-                              onClick={() => handleEdit(user)}
-                              className="p-2 text-primary-600 hover:bg-primary-100 dark:hover:bg-primary-900/30 rounded transition-colors"
-                              title="Editar"
-                            >
-                              <Edit className="w-4 h-4" />
-                            </button>
-                            <button
-                              onClick={() => handleDelete(user.id)}
-                              className="p-2 text-red-600 hover:bg-red-100 dark:hover:bg-red-900/30 rounded transition-colors"
-                              title="Excluir"
-                            >
-                              <Trash2 className="w-4 h-4" />
-                            </button>
-                          </div>
+                          <>
+                            <UserCheck className="w-3 h-3" />
+                            Ativo
+                          </>
                         )}
-                      </td>
-                    </motion.tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </div>
+                      </span>
+                    </td>
+                    <td className="px-6 py-4 hidden md:table-cell text-sm text-gray-500 dark:text-gray-400">
+                      {user.last_sign_in_at ? formatDate(user.last_sign_in_at) : 'Nunca'}
+                    </td>
+                    <td className="px-6 py-4">
+                      {editingUser?.id === user.id ? (
+                        <div className="flex items-center gap-2">
+                          <select
+                            value={editRole}
+                            onChange={(e) => setEditRole(e.target.value)}
+                            className="px-2 py-1 border border-gray-300 dark:border-gray-700 rounded bg-white dark:bg-gray-800 text-sm"
+                          >
+                            <option value="user">Usuário</option>
+                            <option value="moderator">Moderador</option>
+                            <option value="admin">Admin</option>
+                          </select>
+                          <label className="flex items-center gap-1 text-sm">
+                            <input
+                              type="checkbox"
+                              checked={editAdmin}
+                              onChange={(e) => setEditAdmin(e.target.checked)}
+                              className="rounded border-gray-300 text-primary-600 focus:ring-primary-500"
+                            />
+                            Admin
+                          </label>
+                          <label className="flex items-center gap-1 text-sm">
+                            <input
+                              type="checkbox"
+                              checked={editBanned}
+                              onChange={(e) => setEditBanned(e.target.checked)}
+                              className="rounded border-gray-300 text-red-600 focus:ring-red-500"
+                            />
+                            Banido
+                          </label>
+                          <button
+                            onClick={handleSave}
+                            className="p-2 text-green-600 hover:bg-green-100 dark:hover:bg-green-900/30 rounded transition-colors"
+                            title="Salvar"
+                          >
+                            <Edit className="w-4 h-4" />
+                          </button>
+                          <button
+                            onClick={() => setEditingUser(null)}
+                            className="p-2 text-gray-600 hover:bg-gray-100 dark:hover:bg-gray-800 rounded transition-colors"
+                            title="Cancelar"
+                          >
+                            <X className="w-4 h-4" />
+                          </button>
+                        </div>
+                      ) : (
+                        <div className="flex items-center gap-2">
+                          <button
+                            onClick={() => handleEdit(user)}
+                            className="p-2 text-primary-600 hover:bg-primary-100 dark:hover:bg-primary-900/30 rounded transition-colors"
+                            title="Editar"
+                          >
+                            <Edit className="w-4 h-4" />
+                          </button>
+                          <button
+                            onClick={() => handleDelete(user.id)}
+                            className="p-2 text-red-600 hover:bg-red-100 dark:hover:bg-red-900/30 rounded transition-colors"
+                            title="Excluir"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        </div>
+                      )}
+                    </td>
+                  </motion.tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
       </div>
     </div>
   );
