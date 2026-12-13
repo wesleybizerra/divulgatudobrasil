@@ -60,7 +60,7 @@ function AdminRoute({ children }: { children: React.ReactNode }) {
 
       try {
         // First, try the is_admin() SECURITY DEFINER function
-        const { data, error } = await supabase.rpc('is_admin', { p_user_id: user.id });
+        const { data, error } = await supabase.rpc('is_admin', { user_id: user.id });
 
         if (error) {
           console.warn('is_admin RPC error, falling back to profile check:', error);

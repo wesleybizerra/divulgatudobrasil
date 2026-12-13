@@ -1,9 +1,11 @@
 import { useEffect, useState, useMemo, useCallback } from 'react';
 import { Link } from 'react-router-dom';
-import { Search, ChevronDown, ChevronUp, Loader2, Grid, List, Filter, X } from 'lucide-react';
+import { Search, ChevronDown, Loader2, Grid, X } from 'lucide-react';
 import { categoriesService } from '../services/supabase';
 import type { Category } from '../types';
 import { motion, AnimatePresence } from 'framer-motion';
+
+type SortOption = 'alphabetical' | 'alphabetical_desc' | 'posts_desc' | 'posts_asc' | 'recent';
 
 const CATEGORY_ICONS: Record<string, React.ReactNode> = {
   tecnologia: <Grid className="w-6 h-6" />,
@@ -49,7 +51,6 @@ function getCategoryIcon(category: Category): React.ReactNode {
 
 function CategoryCard({ category, index, isSearchResult = false }: { category: Category; index: number; isSearchResult?: boolean }) {
   const colorWithOpacity = `${category.color}15`;
-  const colorHover = `${category.color}25`;
 
   return (
     <motion.article
@@ -162,11 +163,11 @@ function SearchInput({ value, onChange, onClear }: { value: string; onChange: (v
   );
 }
 
-function SortSelect({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+function SortSelect({ value, onChange }: { value: SortOption; onChange: (v: SortOption) => void }) {
   return (
     <select
       value={value}
-      onChange={e => onChange(e.target.value)}
+      onChange={e => onChange(e.target.value as SortOption)}
       className="px-4 py-3.5 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl text-sm text-gray-900 dark:text-white focus:ring-2 focus:ring-primary-500 focus:border-transparent appearance-none bg-no-repeat bg-right pr-10 cursor-pointer"
       style={{ backgroundImage: `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 24 24' stroke='%236b7280'%3E%3Cpath stroke-linecap='round' stroke-linejoin='round' stroke-width='2' d='M19 9l-7 7-7-7'%3E%3C/path%3E%3C/svg%3E")`, backgroundPosition: 'right 0.75rem center', backgroundSize: '1rem' }}
       aria-label="Ordenar categorias"

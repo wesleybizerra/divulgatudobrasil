@@ -7,7 +7,7 @@ import type { Post, Category as CategoryType } from '../types';
 import { motion } from 'framer-motion';
 import { Heart, MessageSquare, Globe, Plus, Loader2, LayoutGrid, ArrowLeft } from 'lucide-react';
 
-type SortOption = 'recent' | 'popular' | 'trending' | 'most_liked' | 'most_commented' | 'most_viewed';
+type SortOption = 'recent' | 'popular' | 'trending' | 'most_liked' | 'most_commented';
 
 export default function Category() {
   const { slug } = useParams<{ slug: string }>();
@@ -88,7 +88,8 @@ export default function Category() {
     loadPosts(false);
   };
 
-  const handleSortChange = (newSort: SortOption) => {
+  const handleSortChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
+    const newSort = e.target.value as SortOption;
     setSortBy(newSort);
     setPage(1);
     setHasMore(true);
@@ -212,7 +213,7 @@ export default function Category() {
           <div className="flex items-center gap-2">
             <select
               value={sortBy}
-              onChange={e => setSortBy(e.target.value as typeof sortBy)}
+              onChange={handleSortChange}
               className="px-3 py-2 border border-gray-300 dark:border-gray-700 rounded-lg bg-white dark:bg-gray-800 text-sm focus:ring-2 focus:ring-primary-500 focus:border-transparent"
             >
               <option value="recent">Mais recentes</option>
@@ -220,7 +221,6 @@ export default function Category() {
               <option value="trending">Em alta</option>
               <option value="most_liked">Mais curtidas</option>
               <option value="most_commented">Mais comentadas</option>
-              <option value="most_viewed">Mais visualizadas</option>
             </select>
           </div>
         </div>
