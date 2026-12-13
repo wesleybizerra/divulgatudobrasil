@@ -1,20 +1,19 @@
 import { useState } from 'react';
-import { useNavigate,Link } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
 import { motion } from 'framer-motion';
-import { ArrowLeft,Mail,AlertCircle,CheckCircle,Loader2 } from 'lucide-react';
+import { ArrowLeft, Mail, AlertCircle, CheckCircle, Loader2 } from 'lucide-react';
 import { useSupabase } from '../../contexts/SupabaseContext';
 import { useToast } from '../../components/ui/Toaster';
 
 export default function ForgotPassword() {
   const { supabase } = useSupabase();
   const { toast } = useToast();
-  const navigate = useNavigate();
   const [isLoading, setIsLoading] = useState(false);
   const [isSent, setIsSent] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const { register, handleSubmit, reset, formState: { errors } } = useForm();
+  const { register, handleSubmit, formState: { errors } } = useForm();
 
   const onSubmit = async (data: { email: string }) => {
     setError(null);
@@ -26,9 +25,10 @@ export default function ForgotPassword() {
       if (error) throw error;
       setIsSent(true);
       toast({ type: 'success', title: 'E-mail enviado', message: 'Verifique sua caixa de entrada para redefinir a senha.' });
-    } catch (err: any) {
-      setError(err.message);
-      toast({ type: 'error', title: 'Erro', message: err.message });
+    } catch (err) {
+      const message = err instanceof Error ? err.message : 'Erro ao enviar e-mail';
+      setError(message);
+      toast({ type: 'error', title: 'Erro', message });
     } finally {
       setIsLoading(false);
     }
@@ -95,7 +95,7 @@ export default function ForgotPassword() {
                     />
                   </div>
                   {errors.email && (
-                    <p className="mt-1 text-sm text-red-600 dark:text-red-400">{errors.email.message}</p>
+                    <p className="mt-1 text-sm text-red-600 dark:text-red-400">{(errors.email as { message?: string }).message || 'E-mail inválido'}</p>
                   )}
                 </div>
 

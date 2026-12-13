@@ -1,5 +1,6 @@
 import React,{ createContext,useContext,useMemo } from 'react';
-import { createClient,SupabaseClient,type User,type Session } from '@supabase/supabase-js';
+import { SupabaseClient,type User,type Session } from '@supabase/supabase-js';
+import { supabase } from '../services/supabase';
 
 interface SupabaseContextType {
   supabase: SupabaseClient;
@@ -17,14 +18,7 @@ interface SupabaseContextType {
 const SupabaseContext = createContext<SupabaseContextType | undefined>(undefined);
 
 export function SupabaseProvider({ children }: { children: React.ReactNode }) {
-  const supabase = useMemo(
-    () =>
-      createClient(
-        import.meta.env.VITE_SUPABASE_URL || 'https://your-project.supabase.co',
-        import.meta.env.VITE_SUPABASE_ANON_KEY || 'public-anon-key'
-      ),
-    []
-  );
+  // Use the shared supabase client from services (has proper auth config)
 
   const [user, setUser] = React.useState<User | null>(null);
   const [session, setSession] = React.useState<Session | null>(null);

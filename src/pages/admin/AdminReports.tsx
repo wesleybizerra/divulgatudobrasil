@@ -1,8 +1,9 @@
-import { useState,useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import { useSupabase } from '../../contexts/SupabaseContext';
 import { motion } from 'framer-motion';
-import { Search,Trash2,Eye,Flag,CheckCircle,XCircle,AlertTriangle,Shield,User,MessageSquare,FileText } from 'lucide-react';
+import { Search, Trash2, Eye, Flag, CheckCircle, XCircle, AlertTriangle, Shield, User, MessageSquare, FileText } from 'lucide-react';
 import { useToast } from '../../components/ui/Toaster';
+import { adminService } from '../../services/supabase';
 
 interface AdminReport {
   id: string;
@@ -102,13 +103,7 @@ export default function AdminReports() {
     if (!viewingReport) return;
 
     try {
-      const { error } = await supabase
-        .from('reports')
-        .update({
-          status: editStatus,
-          resolved_at: editStatus !== 'pending' ? new Date().toISOString() : null,
-        })
-        .eq('id', viewingReport.id);
+      const { error } = await adminService.resolveReport(viewingReport.id, editStatus as 'resolved' | 'dismissed');
 
       if (error) throw error;
 
@@ -125,6 +120,8 @@ export default function AdminReports() {
     if (!confirm('Tem certeza que deseja excluir esta denúncia?')) return;
 
     try {
+      // Note: Direct delete of reports not exposed via RPC, use direct table operation
+      // This is acceptable as reports don't have counter fields that need protection
       const { error } = await supabase
         .from('reports')
         .delete()

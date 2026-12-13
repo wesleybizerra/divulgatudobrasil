@@ -12,9 +12,10 @@ Loader2
 } from 'lucide-react';
 import { useSupabase } from '../contexts/SupabaseContext';
 import { useToast } from '../components/ui/Toaster';
+import { profilesService } from '../services/supabase';
 
 export default function EditProfile() {
-  const { supabase, user, profile, refreshProfile } = useSupabase();
+  const { supabase, user } = useSupabase();
   const { toast } = useToast();
   const navigate = useNavigate();
   const [isLoading, setIsLoading] = useState(false);
@@ -22,20 +23,42 @@ export default function EditProfile() {
   const [coverPreview, setCoverPreview] = useState<string | null>(null);
   const [avatarUploading, setAvatarUploading] = useState(false);
   const [coverUploading, setCoverUploading] = useState(false);
+  const [profile, setProfile] = useState<any>(null);
 
-  const { register, handleSubmit, setValue, watch, formState: { errors } } = useForm({
+  const form = useForm({
     defaultValues: {
-      full_name: profile?.full_name || '',
-      username: profile?.username || '',
-      bio: profile?.bio || '',
-      location: profile?.location || '',
-      website: profile?.website || '',
-      twitter: profile?.twitter || '',
-      instagram: profile?.instagram || '',
-      linkedin: profile?.linkedin || '',
-      github: profile?.github || '',
+      full_name: '',
+      username: '',
+      bio: '',
+      location: '',
+      website: '',
+      twitter: '',
+      instagram: '',
+      linkedin: '',
+      github: '',
     },
   });
+
+  const { register, handleSubmit, watch, formState: { errors } } = form;
+
+  useEffect(() => {
+    const loadProfile = async () => {
+      if (user?.id) {
+        const { data } = await profilesService.getById(user.id);
+        if (data) {
+          setProfile(data);
+          // Update form with profile data
+          Object.keys(data).forEach(key => {
+            if (key !== 'id' && key !== 'created_at' && key !== 'updated_at') {
+              // @ts-ignore
+              form.setValue(key, data[key] || '');
+            }
+          });
+        }
+      }
+    };
+    loadProfile();
+  }, [user]);
 
   useEffect(() => {
     const checkLogin = async () => {
@@ -68,13 +91,13 @@ export default function EditProfile() {
 
     try {
       const fileName = `${user?.id}/avatar-${Date.now()}.${file.type.split('/')[1]}`;
-      const { data, error } = await supabase.storage
+      const { data: uploadData, error } = await supabase.storage
         .from('avatars')
         .upload(fileName, file, { upsert: true });
 
       if (error) throw error;
 
-      const { data: urlData } = supabase.storage.from('avatars').getPublicUrl(data.path);
+      const { data: urlData } = supabase.storage.from('avatars').getPublicUrl(uploadData.path);
       const avatarUrl = urlData.publicUrl;
 
       const { error: updateError } = await supabase
@@ -84,7 +107,9 @@ export default function EditProfile() {
 
       if (updateError) throw updateError;
 
-      await refreshProfile();
+      // Reload profile data
+      const { data: profileData } = await profilesService.getById(user?.id || '');
+      if (profileData) setProfile(profileData);
       toast({ type: 'success', title: 'Avatar atualizado' });
     } catch (err: any) {
       toast({ type: 'error', title: 'Erro', message: err.message });
@@ -114,13 +139,13 @@ export default function EditProfile() {
 
     try {
       const fileName = `${user?.id}/cover-${Date.now()}.${file.type.split('/')[1]}`;
-      const { data, error } = await supabase.storage
+      const { data: uploadData, error } = await supabase.storage
         .from('covers')
         .upload(fileName, file, { upsert: true });
 
       if (error) throw error;
 
-      const { data: urlData } = supabase.storage.from('covers').getPublicUrl(data.path);
+      const { data: urlData } = supabase.storage.from('covers').getPublicUrl(uploadData.path);
       const coverUrl = urlData.publicUrl;
 
       const { error: updateError } = await supabase
@@ -130,7 +155,9 @@ export default function EditProfile() {
 
       if (updateError) throw updateError;
 
-      await refreshProfile();
+      // Reload profile data
+      const { data: profileData } = await profilesService.getById(user?.id || '');
+      if (profileData) setProfile(profileData);
       toast({ type: 'success', title: 'Capa atualizada' });
     } catch (err: any) {
       toast({ type: 'error', title: 'Erro', message: err.message });
@@ -139,27 +166,33 @@ export default function EditProfile() {
     }
   };
 
-  const onSubmit = async (data: any) => {
+  const onSubmit = async (formData: any) => {
     setIsLoading(true);
     try {
+      const socialLinks = {
+        twitter: formData.twitter,
+        instagram: formData.instagram,
+        linkedin: formData.linkedin,
+        github: formData.github,
+        website: formData.website,
+      };
+
       const { error } = await supabase
         .from('profiles')
         .update({
-          full_name: data.full_name,
-          username: data.username,
-          bio: data.bio,
-          location: data.location,
-          website: data.website,
-          twitter: data.twitter,
-          instagram: data.instagram,
-          linkedin: data.linkedin,
-          github: data.github,
+          display_name: formData.full_name,
+          username: formData.username,
+          bio: formData.bio,
+          location: formData.location,
+          social_links: socialLinks,
         })
         .eq('id', user?.id);
 
       if (error) throw error;
 
-      await refreshProfile();
+      // Reload profile data
+      const { data: profileData } = await profilesService.getById(user?.id || '');
+      if (profileData) setProfile(profileData);
       toast({ type: 'success', title: 'Perfil atualizado', message: 'Suas informações foram salvas com sucesso.' });
     } catch (err: any) {
       toast({ type: 'error', title: 'Erro', message: err.message });
@@ -288,7 +321,7 @@ export default function EditProfile() {
                       />
                     </div>
                     {errors.username && (
-                      <p className="mt-1 text-sm text-red-600 dark:text-red-400">{errors.username.message}</p>
+                      <p className="mt-1 text-sm text-red-600 dark:text-red-400">{(errors.username as { message?: string }).message || 'Nome de usuário inválido'}</p>
                     )}
                   </div>
                 </div>

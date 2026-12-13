@@ -1,8 +1,9 @@
-import { useState,useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import { useSupabase } from '../../contexts/SupabaseContext';
 import { motion } from 'framer-motion';
-import { Search,Trash2,Edit,Plus,Eye,XCircle } from 'lucide-react';
+import { Search, Trash2, Edit, Plus, Eye, XCircle } from 'lucide-react';
 import { useToast } from '../../components/ui/Toaster';
+import { adminService } from '../../services/supabase';
 
 interface AdminCategory {
   id: string;
@@ -126,18 +127,13 @@ export default function AdminCategories() {
 
     try {
       if (editingCategory) {
-        const { error } = await supabase
-          .from('categories')
-          .update(formData)
-          .eq('id', editingCategory.id);
+        const { error } = await adminService.updateCategory(editingCategory.id, formData);
 
         if (error) throw error;
 
         toast({ type: 'success', title: 'Categoria atualizada' });
       } else {
-        const { error } = await supabase
-          .from('categories')
-          .insert(formData);
+        const { error } = await adminService.createCategory(formData);
 
         if (error) throw error;
 
@@ -180,10 +176,7 @@ export default function AdminCategories() {
     if (!confirm('Tem certeza que deseja excluir esta categoria?')) return;
 
     try {
-      const { error } = await supabase
-        .from('categories')
-        .delete()
-        .eq('id', categoryId);
+      const { error } = await adminService.deleteCategory(categoryId);
 
       if (error) throw error;
 

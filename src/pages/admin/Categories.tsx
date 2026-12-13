@@ -1,56 +1,97 @@
-import { useState,useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import { useSupabase } from '../../contexts/SupabaseContext';
 import type { Category } from '../../types';
 import { motion } from 'framer-motion';
-import { LayoutGrid,Edit,Trash2 } from 'lucide-react';
-import { toast } from '../../components/ui/toast';
+import { LayoutGrid, Edit, Trash2, X, Plus } from 'lucide-react';
+import { useToast } from '../../components/ui/Toaster';
 
 export default function AdminCategories() {
   const { supabase } = useSupabase();
+  const { toast } = useToast();
   const [categories, setCategories] = useState<Category[]>([]);
   const [isLoading, setIsLoading] = useState(true);
-  const [isDeleting, setIsDeleting] = useState(false);
-  const [isEditing, setIsEditing] = useState(null);
-  const [editModal, setEditModal] = useState(null);
+  const [editModal, setEditModal] = useState<Category | null>(null);
+  const [isCreating, setIsCreating] = useState(false);
+  const [newCategory, setNewCategory] = useState({ name: '', description: '', color: '#3b82f6', sort_order: 0, parent_id: null as string | null });
 
   useEffect(() => {
     const loadCategories = async () => {
       setIsLoading(true);
       try {
-        const { data, error } = await supabase
+        const { data } = await supabase
           .from('categories')
           .select('*')
           .order('sort_order');
         if (data) setCategories(data);
-      } catch (error) {
-        console.error('Error loading categories:', error);
+      } catch (err) {
+        console.error('Error loading categories:', err);
       } finally {
         setIsLoading(false);
       }
     };
     loadCategories();
-  }, []);
+  }, [supabase]);
 
   const handleDelete = async (id: string) => {
-    if (confirm('Tem certeza que deseja excluir esta categoria?')) {
-      setIsDeleting(true);
-      try {
-        const { error } = await supabase
-          .from('categories')
-          .delete()
-          .eq('id', id);
-        if (error) throw error;
-        setCategories(categories.filter(c => c.id !== id));
-        toast({ type: 'success', title: 'Categoria excluída' });
-      } finally {
-        setIsDeleting(false);
-      }
+    if (!confirm('Tem certeza que deseja excluir esta categoria?')) return;
+    try {
+      const { error } = await supabase
+        .from('categories')
+        .delete()
+        .eq('id', id);
+      if (error) throw error;
+      setCategories(categories.filter(c => c.id !== id));
+      toast({ type: 'success', title: 'Categoria excluída' });
+    } catch (err) {
+      console.error('Error deleting category:', err);
+      toast({ type: 'error', title: 'Erro ao excluir categoria' });
     }
   };
 
   const handleEdit = (category: Category) => {
-    setIsEditing(category.id);
     setEditModal(category);
+  };
+
+  const handleSaveEdit = async () => {
+    if (!editModal) return;
+    try {
+      const { error } = await supabase
+        .from('categories')
+        .update({
+          name: editModal.name,
+          description: editModal.description,
+          color: editModal.color,
+          sort_order: editModal.sort_order,
+          parent_id: editModal.parent_id,
+        })
+        .eq('id', editModal.id);
+      if (error) throw error;
+      setCategories(categories.map(c => c.id === editModal.id ? editModal : c));
+      toast({ type: 'success', title: 'Categoria atualizada' });
+      setEditModal(null);
+    } catch (err) {
+      console.error('Error updating category:', err);
+      toast({ type: 'error', title: 'Erro ao atualizar categoria' });
+    }
+  };
+
+  const handleCreate = async (e: React.FormEvent) => {
+    e.preventDefault();
+    try {
+      const { data, error } = await supabase
+        .from('categories')
+        .insert([newCategory])
+        .select()
+        .single();
+      if (error) throw error;
+      if (data) setCategories([...categories, data].sort((a, b) => a.sort_order - b.sort_order));
+      toast({ type: 'success', title: 'Categoria criada' });
+      setIsCreating(false);
+      setNewCategory({ name: '', description: '', color: '#3b82f6', sort_order: 0, parent_id: null });
+    } catch (err) {
+      console.error('Error creating category:', err);
+      toast({ type: 'error', title: 'Erro ao criar categoria' });
+    }
   };
 
   return (
@@ -84,6 +125,16 @@ export default function AdminCategories() {
           </div>
         ) : (
           <div className="space-y-6">
+            <div className="flex items-center justify-between mb-6">
+              <h2 className="text-xl font-semibold text-gray-900 dark:text-white">Categorias</h2>
+              <button
+                onClick={() => setIsCreating(true)}
+                className="px-4 py-2 bg-primary-600 text-white rounded-lg font-semibold hover:bg-primary-700 transition-colors flex items-center gap-2"
+              >
+                <Plus className="w-5 h-5" />
+                Nova Categoria
+              </button>
+            </div>
             {categories.length > 0 && (
               <motion.div className="space-y-6">
                 {categories.map((category, index) => (
@@ -134,6 +185,152 @@ export default function AdminCategories() {
                 ))}
               </motion.div>
             )}
+          </div>
+        )}
+
+        {/* Edit Modal */}
+        {editModal && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50" onClick={() => setEditModal(null)}>
+            <motion.div
+              initial={{ opacity: 0, scale: 0.9 }}
+              animate={{ opacity: 1, scale: 1 }}
+              className="bg-white dark:bg-gray-900 rounded-2xl max-w-md w-full max-h-[90vh] overflow-y-auto"
+              onClick={e => e.stopPropagation()}
+            >
+              <div className="p-6 border-b border-gray-200 dark:border-gray-700 flex items-center justify-between">
+                <h2 className="text-xl font-bold text-gray-900 dark:text-white">Editar Categoria</h2>
+                <button onClick={() => setEditModal(null)} className="p-2 text-gray-500 hover:text-gray-700 dark:hover:text-gray-300">
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
+              <div className="p-6 space-y-4">
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Nome</label>
+                  <input
+                    type="text"
+                    value={editModal.name}
+                    onChange={e => setEditModal({ ...editModal, name: e.target.value })}
+                    className="w-full px-4 py-2 border border-gray-300 dark:border-gray-700 rounded-lg bg-white dark:bg-gray-800 focus:ring-2 focus:ring-primary-500 focus:border-transparent"
+                  />
+                </div>
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Descrição</label>
+                  <textarea
+                    value={editModal.description || ''}
+                    onChange={e => setEditModal({ ...editModal, description: e.target.value })}
+                    className="w-full px-4 py-2 border border-gray-300 dark:border-gray-700 rounded-lg bg-white dark:bg-gray-800 focus:ring-2 focus:ring-primary-500 focus:border-transparent"
+                    rows={3}
+                  />
+                </div>
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Cor</label>
+                  <input
+                    type="color"
+                    value={editModal.color}
+                    onChange={e => setEditModal({ ...editModal, color: e.target.value })}
+                    className="w-full h-10 border border-gray-300 dark:border-gray-700 rounded-lg bg-white dark:bg-gray-800 focus:ring-2 focus:ring-primary-500 focus:border-transparent cursor-pointer"
+                  />
+                </div>
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Ordem</label>
+                  <input
+                    type="number"
+                    value={editModal.sort_order}
+                    onChange={e => setEditModal({ ...editModal, sort_order: Number(e.target.value) })}
+                    className="w-full px-4 py-2 border border-gray-300 dark:border-gray-700 rounded-lg bg-white dark:bg-gray-800 focus:ring-2 focus:ring-primary-500 focus:border-transparent"
+                  />
+                </div>
+                <div className="flex gap-3 pt-4">
+                  <button
+                    onClick={() => setEditModal(null)}
+                    className="flex-1 px-4 py-2 border border-gray-300 dark:border-gray-700 rounded-lg text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800"
+                  >
+                    Cancelar
+                  </button>
+                  <button
+                    onClick={handleSaveEdit}
+                    className="flex-1 px-4 py-2 bg-primary-600 text-white rounded-lg font-semibold hover:bg-primary-700"
+                  >
+                    Salvar
+                  </button>
+                </div>
+              </div>
+            </motion.div>
+          </div>
+        )}
+
+        {/* Create Modal */}
+        {isCreating && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50" onClick={() => setIsCreating(false)}>
+            <motion.div
+              initial={{ opacity: 0, scale: 0.9 }}
+              animate={{ opacity: 1, scale: 1 }}
+              className="bg-white dark:bg-gray-900 rounded-2xl max-w-md w-full max-h-[90vh] overflow-y-auto"
+              onClick={e => e.stopPropagation()}
+            >
+              <div className="p-6 border-b border-gray-200 dark:border-gray-700 flex items-center justify-between">
+                <h2 className="text-xl font-bold text-gray-900 dark:text-white">Nova Categoria</h2>
+                <button onClick={() => setIsCreating(false)} className="p-2 text-gray-500 hover:text-gray-700 dark:hover:text-gray-300">
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
+              <form onSubmit={handleCreate}>
+                <div className="p-6 space-y-4">
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Nome *</label>
+                    <input
+                      type="text"
+                      value={newCategory.name}
+                      onChange={e => setNewCategory({ ...newCategory, name: e.target.value })}
+                      className="w-full px-4 py-2 border border-gray-300 dark:border-gray-700 rounded-lg bg-white dark:bg-gray-800 focus:ring-2 focus:ring-primary-500 focus:border-transparent"
+                      required
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Descrição</label>
+                    <textarea
+                      value={newCategory.description}
+                      onChange={e => setNewCategory({ ...newCategory, description: e.target.value })}
+                      className="w-full px-4 py-2 border border-gray-300 dark:border-gray-700 rounded-lg bg-white dark:bg-gray-800 focus:ring-2 focus:ring-primary-500 focus:border-transparent"
+                      rows={3}
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Cor</label>
+                    <input
+                      type="color"
+                      value={newCategory.color}
+                      onChange={e => setNewCategory({ ...newCategory, color: e.target.value })}
+                      className="w-full h-10 border border-gray-300 dark:border-gray-700 rounded-lg bg-white dark:bg-gray-800 focus:ring-2 focus:ring-primary-500 focus:border-transparent cursor-pointer"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Ordem</label>
+                    <input
+                      type="number"
+                      value={newCategory.sort_order}
+                      onChange={e => setNewCategory({ ...newCategory, sort_order: Number(e.target.value) })}
+                      className="w-full px-4 py-2 border border-gray-300 dark:border-gray-700 rounded-lg bg-white dark:bg-gray-800 focus:ring-2 focus:ring-primary-500 focus:border-transparent"
+                    />
+                  </div>
+                  <div className="flex gap-3 pt-4">
+                    <button
+                      type="button"
+                      onClick={() => setIsCreating(false)}
+                      className="flex-1 px-4 py-2 border border-gray-300 dark:border-gray-700 rounded-lg text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800"
+                    >
+                      Cancelar
+                    </button>
+                    <button
+                      type="submit"
+                      className="flex-1 px-4 py-2 bg-primary-600 text-white rounded-lg font-semibold hover:bg-primary-700"
+                    >
+                      Criar
+                    </button>
+                  </div>
+                </div>
+              </form>
+            </motion.div>
           </div>
         )}
       </div>

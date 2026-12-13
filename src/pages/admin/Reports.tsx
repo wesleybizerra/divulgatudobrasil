@@ -1,23 +1,20 @@
-import { useState,useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import { useSupabase } from '../../contexts/SupabaseContext';
 import type { Report } from '../../types';
 import { motion } from 'framer-motion';
-import { Flag,AlertCircle,CheckCircle,XCircle } from 'lucide-react';
+import { Flag, AlertCircle, CheckCircle, XCircle } from 'lucide-react';
 import { toast } from '../../components/ui/toast';
 
 export default function AdminReports() {
   const { supabase } = useSupabase();
   const [reports, setReports] = useState<Report[]>([]);
   const [isLoading, setIsLoading] = useState(true);
-  const [isDeleting, setIsDeleting] = useState(false);
-  const [isEditing, setIsEditing] = useState(null);
-  const [editModal, setEditModal] = useState(null);
 
   useEffect(() => {
     const loadReports = async () => {
       setIsLoading(true);
       try {
-        const { data, error } = await supabase
+        const { data } = await supabase
           .from('reports')
           .select('*, reporter:profiles(*)')
           .order('created_at', { ascending: false });
@@ -116,7 +113,7 @@ export default function AdminReports() {
                       </div>
                       <div className="mt-4">
                         <p className="text-sm text-gray-600 dark:text-gray-400">
-                          Denunciante: {report.reporter?.display_name || report.reporter?.username || report.reporter?.email}
+                          Denunciante: {report.reporter?.display_name || report.reporter?.username || 'Anônimo'}
                         </p>
                         <p className="text-sm text-gray-500 dark:text-gray-400">
                           {new Date(report.created_at).toLocaleString()}
@@ -184,7 +181,14 @@ export default function AdminReports() {
   );
 }
 
-function StatCard({ title, value, icon, color }: any) {
+interface StatCardProps {
+  title: string;
+  value: string;
+  icon: React.ReactNode;
+  color: string;
+}
+
+function StatCard({ title, value, icon, color }: StatCardProps) {
   return (
     <div className="bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 p-6">
       <div className="flex items-center justify-between">

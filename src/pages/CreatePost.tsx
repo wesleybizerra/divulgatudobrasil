@@ -1,14 +1,14 @@
-import { useState,useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useSupabase } from '../contexts/SupabaseContext';
-import { postsService,categoriesService,tagsService,postMediaService,postLinksService,youtubeService } from '../services/supabase';
-import { type Category } from '../types';
-import { useForm,FieldArray,useFieldArray } from 'react-hook-form';
+import { postsService, categoriesService, tagsService, postMediaService, postLinksService, youtubeService } from '../services/supabase';
+import type { Category } from '../types';
+import { useForm, useFieldArray, FieldArray } from 'react-hook-form';
 import { z } from 'zod';
 import { zodResolver } from '@hookform/resolvers/zod';
 import {
-X,Image,Video,Globe,Link2,Loader2,Save,Send,
-MessageSquare,Tag as TagIcon,MapPin,Youtube,Smartphone,Instagram,Facebook,Twitch,Mail
+  X, Image, Video, Globe, Link2, Loader2, Save, Send,
+  MessageSquare, Tag as TagIcon, MapPin, Youtube, Smartphone, Instagram, Facebook, Twitch, Mail
 } from 'lucide-react';
 import { toast } from '../components/ui/toast';
 
@@ -40,25 +40,19 @@ const schema = z.object({
 
 type FormData = z.infer<typeof schema>;
 
-interface LinkForm {
-  platform: 'youtube' | 'instagram' | 'tiktok' | 'facebook' | 'twitch' | 'whatsapp' | 'website' | 'email' | 'other';
-  url: string;
-  title: string;
-}
+type LinkPlatform = 'youtube' | 'instagram' | 'tiktok' | 'facebook' | 'twitch' | 'whatsapp' | 'website' | 'email' | 'other';
 
 export default function CreatePost() {
-  const { supabase } = useSupabase();
+  const { supabase, user } = useSupabase();
   const navigate = useNavigate();
-  const { user } = useSupabase();
 
   const [categories, setCategories] = useState<Category[]>([]);
   const [isLoading, setIsLoading] = useState(false);
   const [isSavingDraft, setIsSavingDraft] = useState(false);
   const [videoPreview, setVideoPreview] = useState<{ id: string; type: string; embedUrl: string } | null>(null);
-  const [uploadProgress, setUploadProgress] = useState<Record<string, number>>({});
 
   const form = useForm<FormData>({
-    resolver: zodResolver(schema),
+    resolver: zodResolver(schema) as any,
     defaultValues: {
       title: '',
       description: '',
@@ -82,7 +76,7 @@ export default function CreatePost() {
     },
   });
 
-  const { fields: linkFields, append: appendLink, remove: removeLink } = useFieldArray({
+  const { append: appendLink, remove: removeLink } = useFieldArray({
     control: form.control,
     name: 'links',
   });
@@ -191,132 +185,136 @@ export default function CreatePost() {
     form.setValue('tags', currentTags.filter(t => t !== tag));
   };
 
-  const addLink = (platform: LinkForm['platform']) => {
+  const addLink = (platform: LinkPlatform) => {
     appendLink({ platform, url: '', title: '' });
   };
 
-  const handleLinkPlatformChange = (index: number, platform: LinkForm['platform']) => {
-    form.setValue(`links.${index}.platform`, platform);
-  };
+  const createPost = async (data: FormData, status: 'draft' | 'published') => {
+    if (!user) throw new Error('Usuário não autenticado');
 
-  const handleLinkUrlChange = (index: number, url: string) => {
-    form.setValue(`links.${index}.url`, url);
-  };
+    // Upload featured image
+    let featuredImageUrl = '';
+    if (data.featured_image) {
+      const { data: uploadData, error: uploadError } = await postMediaService.uploadImage(
+        data.featured_image,
+        `temp_${Date.now()}`
+      );
+      if (uploadError) throw new Error(uploadError.message);
+      featuredImageUrl = uploadData?.url || '';
+    }
 
-  const handleLinkTitleChange = (index: number, title: string) => {
-    form.setValue(`links.${index}.title`, title);
+    // Upload additional images
+    const imageUrls: string[] = [];
+    for (const image of data.images || []) {
+      const { data: uploadData, error: uploadError } = await postMediaService.uploadImage(
+        image,
+        `temp_${Date.now()}_${image.name}`
+      );
+      if (uploadError) throw new Error(uploadError.message);
+      if (uploadData?.url) imageUrls.push(uploadData.url);
+    }
+
+    // Upload video file
+    let videoUrl = data.video_url;
+    if (data.video_file) {
+      const { data: uploadData, error: uploadError } = await postMediaService.uploadVideo(
+        data.video_file,
+        `temp_${Date.now()}_${data.video_file.name}`
+      );
+      if (uploadError) throw new Error(uploadError.message);
+      videoUrl = uploadData?.url || '';
+    }
+
+    // Create or update tags
+    const tagNames = data.tags || [];
+    const createdTags = await tagsService.getOrCreate(tagNames);
+    const tagIds = createdTags.map(t => t.id);
+
+    // Create post
+    const { data: post, error: postError } = await postsService.create({
+      author_id: user.id,
+      category_id: data.category_id,
+      title: data.title,
+      slug: '', // Will be generated by trigger
+      description: data.description,
+      content: data.content,
+      status,
+      visibility: data.visibility,
+      featured_image_url: featuredImageUrl,
+      featured_image_alt: data.featured_image_alt,
+      video_url: videoUrl,
+      video_type: data.video_type,
+      video_id: videoPreview?.id,
+      location: data.location,
+      latitude: data.latitude,
+      longitude: data.longitude,
+      cta_text: data.cta_text,
+      cta_url: data.cta_url,
+      is_featured: false,
+      is_sponsored: false,
+      sponsored_until: null,
+      moderation_status: 'pending',
+      moderation_notes: null,
+      published_at: status === 'published' ? new Date().toISOString() : null,
+    });
+
+    if (postError) throw new Error(postError.message);
+    if (!post) throw new Error('Failed to create post');
+
+    // Add post media
+    if (featuredImageUrl) {
+      await supabase.from('post_media').insert({
+        post_id: post.id,
+        media_type: 'image',
+        url: featuredImageUrl,
+        alt_text: data.featured_image_alt,
+        sort_order: 0,
+      });
+    }
+
+    for (let i = 0; i < imageUrls.length; i++) {
+      await supabase.from('post_media').insert({
+        post_id: post.id,
+        media_type: 'image',
+        url: imageUrls[i],
+        sort_order: i + 1,
+      });
+    }
+
+    // Add post links
+    for (const link of data.links || []) {
+      if (link.url) {
+        await postLinksService.create({
+          post_id: post.id,
+          platform: link.platform,
+          url: link.url,
+          title: link.title,
+          description: null,
+          thumbnail_url: null,
+          embed_html: null,
+          sort_order: 0,
+        });
+      }
+    }
+
+    // Add post tags
+    if (tagIds.length > 0) {
+      const tagLinks = tagIds.map(tag_id => ({ post_id: post.id, tag_id }));
+      await supabase.from('post_tags').insert(tagLinks);
+    }
+
+    return post;
   };
 
   const onSubmit = async (data: FormData) => {
     setIsLoading(true);
     try {
-      // Upload featured image
-      let featuredImageUrl = '';
-      if (data.featured_image) {
-        const { data: uploadData, error: uploadError } = await postMediaService.uploadImage(
-          data.featured_image,
-          `temp_${Date.now()}`
-        );
-        if (uploadError) throw new Error(uploadError.message);
-        featuredImageUrl = uploadData?.url || '';
-      }
-
-      // Upload additional images
-      const imageUrls: string[] = [];
-      for (const image of data.images || []) {
-        const { data: uploadData, error: uploadError } = await postMediaService.uploadImage(
-          image,
-          `temp_${Date.now()}_${image.name}`
-        );
-        if (uploadError) throw new Error(uploadError.message);
-        if (uploadData?.url) imageUrls.push(uploadData.url);
-      }
-
-      // Upload video file
-      let videoUrl = data.video_url;
-      if (data.video_file) {
-        const { data: uploadData, error: uploadError } = await postMediaService.uploadVideo(
-          data.video_file,
-          `temp_${Date.now()}_${data.video_file.name}`
-        );
-        if (uploadError) throw new Error(uploadError.message);
-        videoUrl = uploadData?.url || '';
-      }
-
-      // Create or update tags
-      const tagNames = data.tags || [];
-      const createdTags = await tagsService.getOrCreate(tagNames);
-      const tagIds = createdTags.map(t => t.id);
-
-      // Create post
-      const { data: post, error: postError } = await postsService.create({
-        author_id: user!.id,
-        category_id: data.category_id,
-        title: data.title,
-        slug: '', // Will be generated by trigger
-        description: data.description,
-        content: data.content,
-        status: data.status,
-        visibility: data.visibility,
-        featured_image_url: featuredImageUrl,
-        featured_image_alt: data.featured_image_alt,
-        video_url: videoUrl,
-        video_type: data.video_type,
-        video_id: videoPreview?.id,
-        location: data.location,
-        latitude: data.latitude,
-        longitude: data.longitude,
-        cta_text: data.cta_text,
-        cta_url: data.cta_url,
-      });
-
-      if (postError) throw new Error(postError.message);
-      if (!post) throw new Error('Failed to create post');
-
-      // Add post media
-      if (featuredImageUrl) {
-        await supabase.from('post_media').insert({
-          post_id: post.id,
-          media_type: 'image',
-          url: featuredImageUrl,
-          alt_text: data.featured_image_alt,
-          sort_order: 0,
-        });
-      }
-
-      for (let i = 0; i < imageUrls.length; i++) {
-        await supabase.from('post_media').insert({
-          post_id: post.id,
-          media_type: 'image',
-          url: imageUrls[i],
-          sort_order: i + 1,
-        });
-      }
-
-      // Add post links
-      for (const link of data.links || []) {
-        if (link.url) {
-          await postLinksService.create({
-            post_id: post.id,
-            platform: link.platform,
-            url: link.url,
-            title: link.title,
-          });
-        }
-      }
-
-      // Add post tags
-      if (tagIds.length > 0) {
-        const tagLinks = tagIds.map(tag_id => ({ post_id: post.id, tag_id }));
-        await supabase.from('post_tags').insert(tagLinks);
-      }
-
+      const post = await createPost(data, 'published');
       toast({
         type: 'success',
         title: 'Publicação criada!',
         message: 'Sua publicação está online.',
       });
-
       navigate(`/divulgacao/${post.slug}/${post.id}`);
     } catch (error) {
       console.error('Error creating post:', error);
@@ -333,8 +331,7 @@ export default function CreatePost() {
   const saveDraft = async (data: FormData) => {
     setIsSavingDraft(true);
     try {
-      // Similar to onSubmit but with status: 'draft'
-      // Implementation omitted for brevity
+      await createPost(data, 'draft');
       toast({
         type: 'success',
         title: 'Rascunho salvo!',
@@ -351,7 +348,7 @@ export default function CreatePost() {
     }
   };
 
-  const platformIcons: Record<LinkForm['platform'], React.ComponentType<{ className?: string }>> = {
+  const platformIcons: Record<LinkPlatform, React.ComponentType<{ className?: string }>> = {
     youtube: Youtube,
     instagram: Instagram,
     tiktok: Smartphone,
@@ -362,6 +359,11 @@ export default function CreatePost() {
     email: Mail,
     other: Link2,
   };
+
+  const linkPlatforms: LinkPlatform[] = [
+    'youtube', 'instagram', 'tiktok', 'facebook',
+    'twitch', 'whatsapp', 'website', 'email', 'other'
+  ];
 
   return (
     <div className="max-w-4xl mx-auto p-4 lg:p-8">
@@ -590,10 +592,7 @@ export default function CreatePost() {
               Links Externos
             </label>
             <div className="flex gap-2">
-              {([
-                'youtube', 'instagram', 'tiktok', 'facebook',
-                'twitch', 'whatsapp', 'website', 'email', 'other'
-              ] as const).map(platform => {
+              {linkPlatforms.map(platform => {
                 const Icon = platformIcons[platform];
                 return (
                   <button
@@ -688,7 +687,7 @@ export default function CreatePost() {
               onKeyDown={(e) => {
                 if (e.key === 'Enter') {
                   e.preventDefault();
-                  handleTagInput(e as unknown as React.FormEvent<HTMLInputElement>);
+                  handleTagInput(e as React.FormEvent<HTMLInputElement>);
                 }
               }}
               className="flex-1 px-4 py-2 border border-gray-300 dark:border-gray-700 rounded-lg bg-white dark:bg-gray-800 focus:ring-2 focus:ring-primary-500 focus:border-transparent"
@@ -771,7 +770,7 @@ export default function CreatePost() {
         <div className="flex flex-col sm:flex-row gap-4 pt-4 border-t border-gray-200 dark:border-gray-700">
           <button
             type="button"
-            onClick={() => form.handleSubmit(saveDraft)(form.getValues())}
+            onClick={() => form.handleSubmit(saveDraft)()}
             disabled={isSavingDraft}
             className="px-6 py-3 border border-gray-300 dark:border-gray-700 rounded-lg text-gray-700 dark:text-gray-300 font-medium hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors disabled:opacity-50"
           >

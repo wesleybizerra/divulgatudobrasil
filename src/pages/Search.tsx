@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom';
-import { Play, Star } from 'lucide-react';
-import { useState,useEffect } from 'react';
+import { Play, Star, Layout } from 'lucide-react';
+import { useState,useEffect,useRef,useCallback } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useSupabase } from '../contexts/SupabaseContext';
 import { postsService,categoriesService,tagsService } from '../services/supabase';
@@ -20,7 +20,7 @@ const SORT_OPTIONS = [
 
 export default function Search() {
   const [searchParams, setSearchParams] = useSearchParams();
-  const { user } = useSupabase();
+  useSupabase();
 
   const [posts, setPosts] = useState<Post[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
@@ -39,6 +39,37 @@ export default function Search() {
     location: searchParams.get('location') || undefined,
     sort_by: (searchParams.get('sort') as any) || 'relevance',
   });
+
+  const sentinelRef = useRef<HTMLDivElement>(null);
+  const observerRef = useRef<IntersectionObserver | null>(null);
+
+  const handleLoadMore = useCallback(() => {
+    if (!isLoading && hasMore) {
+      loadSearch(false);
+    }
+  }, [isLoading, hasMore]);
+
+  useEffect(() => {
+    const element = sentinelRef.current;
+    if (!element) return;
+
+    observerRef.current = new IntersectionObserver(
+      (entries) => {
+        if (entries[0].isIntersecting && hasMore && !isLoading) {
+          handleLoadMore();
+        }
+      },
+      { threshold: 1.0 }
+    );
+
+    observerRef.current.observe(element);
+
+    return () => {
+      if (observerRef.current) {
+        observerRef.current.disconnect();
+      }
+    };
+  }, [hasMore, isLoading, handleLoadMore]);
 
   const loadSearch = async (reset = false) => {
     setIsLoading(true);
@@ -121,7 +152,7 @@ export default function Search() {
             <div className="mt-4 flex flex-wrap gap-2">
               {filters.category && (
                 <span className="inline-flex items-center gap-1 px-3 py-1 bg-primary-100 dark:bg-primary-900/30 text-primary-700 dark:text-primary-300 rounded-full text-sm">
-                  <Category className="w-3 h-3" />
+                  <Layout className="w-3 h-3" />
                   Categoria
                   <button onClick={() => handleFilterChange('category', undefined)} className="ml-1">×</button>
                 </span>
@@ -327,7 +358,7 @@ export default function Search() {
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ duration: 0.4, delay: index * 0.05 }}
               >
-                <PostCard post={post} user={user} />
+                <PostCard post={post} />
               </motion.div>
             ))}
 
@@ -357,7 +388,7 @@ export default function Search() {
   );
 }
 
-function PostCard({ post, user }: { post: Post; user: any }) {
+function PostCard({ post }: { post: Post }) {
   const formatNumber = (num: number) => {
     if (num >= 1000000) return (num / 1000000).toFixed(1) + 'M';
     if (num >= 1000) return (num / 1000).toFixed(1) + 'K';

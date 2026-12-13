@@ -26,7 +26,7 @@ const FILTER_OPTIONS: { value: FeedFilters['filter']; label: string; icon: React
 import { Building } from 'lucide-react';
 
 export default function Feed() {
-  const { user } = useSupabase();
+  useSupabase();
   const [posts, setPosts] = useState<Post[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
   const [isLoading, setIsLoading] = useState(false);
@@ -241,7 +241,7 @@ export default function Feed() {
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ duration: 0.4, delay: index * 0.05 }}
               >
-                <PostCard post={post} user={user} />
+                <PostCard post={post} />
               </motion.div>
             ))}
 
@@ -271,7 +271,7 @@ export default function Feed() {
   );
 }
 
-function PostCard({ post, user }: { post: Post; user: any }) {
+function PostCard({ post }: { post: Post }) {
   const formatNumber = (num: number) => {
     if (num >= 1000000) return (num / 1000000).toFixed(1) + 'M';
     if (num >= 1000) return (num / 1000).toFixed(1) + 'K';

@@ -12,7 +12,7 @@ import { formatDistanceToNow } from 'date-fns';
 import { toast } from '../components/ui/toast';
 
 export default function PostDetail() {
-  const { slug, id } = useParams<{ slug: string; id: string }>();
+  const { id } = useParams<{ slug: string; id: string }>();
   const navigate = useNavigate();
   const { user, supabase } = useSupabase();
 
@@ -25,7 +25,7 @@ export default function PostDetail() {
   const [showReportModal, setShowReportModal] = useState(false);
   const [reportReason, setReportReason] = useState('');
   const [replyingTo, setReplyingTo] = useState<string | null>(null);
-  const [commentForm] = useForm<{ content: string }>({
+  const commentForm = useForm<{ content: string }>({
     defaultValues: { content: '' },
   });
 
@@ -188,11 +188,6 @@ export default function PostDetail() {
     } catch (error) {
       console.error('Error reporting:', error);
     }
-  };
-
-  const copyLink = async (url: string) => {
-    await navigator.clipboard.writeText(url);
-    toast({ type: 'success', title: 'Link copiado!' });
   };
 
   const formatNumber = (num: number) => {

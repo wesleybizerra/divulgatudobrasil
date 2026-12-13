@@ -154,6 +154,14 @@ export default function AdminDashboard() {
     return matchesSearch && matchesStatus;
   });
 
+  const handleSearchChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    setSearchQuery(e.target.value);
+  };
+
+  const handleStatusChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
+    setSelectedStatus(e.target.value);
+  };
+
   const formatDate = (date: string) => {
     return new Date(date).toLocaleDateString('pt-BR', {
       day: '2-digit',
@@ -360,6 +368,25 @@ export default function AdminDashboard() {
               <Flag className="w-5 h-5 text-red-600 dark:text-red-400" />
               Denúncias Recentes
             </h2>
+            <div className="mb-4 flex gap-4">
+              <input
+                type="search"
+                placeholder="Buscar denúncias..."
+                value={searchQuery}
+                onChange={handleSearchChange}
+                className="flex-1 px-4 py-2 border border-gray-300 dark:border-gray-700 rounded-lg bg-white dark:bg-gray-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-primary-500 focus:border-transparent"
+              />
+              <select
+                value={selectedStatus}
+                onChange={handleStatusChange}
+                className="px-4 py-2 border border-gray-300 dark:border-gray-700 rounded-lg bg-white dark:bg-gray-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-primary-500 focus:border-transparent"
+              >
+                <option value="all">Todos os status</option>
+                <option value="pending">Pendente</option>
+                <option value="resolved">Resolvido</option>
+                <option value="dismissed">Descartado</option>
+              </select>
+            </div>
             <div className="space-y-4">
               {isLoading || reports.length === 0 ? (
                 <div className="p-8 text-center text-gray-500 dark:text-gray-400">
@@ -380,7 +407,8 @@ export default function AdminDashboard() {
                       initial={{ opacity: 0, y: 10 }}
                       animate={{ opacity: 1, y: 0 }}
                       transition={{ duration: 0.3, delay: index * 0.05 }}
-                      className="p-4 border border-gray-200 dark:border-gray-700 rounded-lg hover:bg-gray-50 dark:hover:bg-gray-700/50 transition-colors"
+                      className="p-4 border border-gray-200 dark:border-gray-700 rounded-lg hover:bg-gray-50 dark:hover:bg-gray-700/50 transition-colors cursor-pointer"
+                      onClick={() => handleView(report)}
                     >
                       <div className="flex items-center gap-3 mb-2">
                         <div className="w-8 h-8 rounded-lg bg-red-100 dark:bg-red-900/30 flex items-center justify-center">
@@ -400,7 +428,19 @@ export default function AdminDashboard() {
                           {getStatusBadge(report.status)}
                           {getStatusLabel(report.status)}
                         </span>
-                        <p className="text-xs text-gray-500 dark:text-gray-400">{formatDate(report.created_at)}</p>
+                        <div className="flex items-center gap-2">
+                          <p className="text-xs text-gray-500 dark:text-gray-400">{formatDate(report.created_at)}</p>
+                          <button
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              handleDelete(report.id);
+                            }}
+                            className="p-1 text-gray-400 hover:text-red-600 dark:hover:text-red-400 transition-colors"
+                            title="Excluir denúncia"
+                          >
+                            <XCircle className="w-4 h-4" />
+                          </button>
+                        </div>
                       </div>
                     </motion.div>
                   ))}

@@ -1,8 +1,9 @@
-import { useState,useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import { useSupabase } from '../../contexts/SupabaseContext';
 import { motion } from 'framer-motion';
-import { Search,Trash2,Edit,Eye,Flag,CheckCircle,XCircle } from 'lucide-react';
+import { Search, Trash2, Edit, Eye, Flag, CheckCircle, XCircle } from 'lucide-react';
 import { useToast } from '../../components/ui/Toaster';
+import { adminService } from '../../services/supabase';
 
 interface AdminPost {
   id: string;
@@ -106,10 +107,7 @@ export default function AdminPosts() {
     if (!editingPost) return;
 
     try {
-      const { error } = await supabase
-        .from('posts')
-        .update({ status: editStatus })
-        .eq('id', editingPost.id);
+      const { error } = await adminService.moderatePost(editingPost.id, editStatus as 'approved' | 'rejected' | 'flagged');
 
       if (error) throw error;
 
@@ -144,10 +142,7 @@ export default function AdminPosts() {
     if (!confirm('Tem certeza que deseja excluir esta publicação?')) return;
 
     try {
-      const { error } = await supabase
-        .from('posts')
-        .delete()
-        .eq('id', postId);
+      const { error } = await adminService.deletePost(postId);
 
       if (error) throw error;
 
@@ -161,10 +156,7 @@ export default function AdminPosts() {
 
   const handleFeature = async (post: AdminPost) => {
     try {
-      const { error } = await supabase
-        .from('posts')
-        .update({ is_featured: !post.is_featured })
-        .eq('id', post.id);
+      const { error } = await adminService.setFeatured(post.id, !post.is_featured);
 
       if (error) throw error;
 

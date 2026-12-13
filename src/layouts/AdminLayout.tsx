@@ -1,29 +1,11 @@
 import { Outlet } from 'react-router-dom';
-import { useSupabase } from '../contexts/SupabaseContext';
+import { Link } from 'react-router-dom';
 import { Header } from './Header';
 import { Footer } from './Footer';
-import { useEffect,useState } from 'react';
+import { useState } from 'react';
 
 export function AdminLayout() {
-  const { user, supabase } = useSupabase();
   const [isSidebarOpen, setSidebarOpen] = useState(true);
-
-  useEffect(() => {
-    const checkAdmin = async () => {
-      if (user) {
-        const { data: profile } = await supabase
-          .from('profiles')
-          .select('is_admin')
-          .eq('id', user.id)
-          .single();
-
-        if (profile?.is_admin) {
-          setLoading(false);
-        }
-      }
-    };
-    checkAdmin();
-  }, [user, supabase]);
 
   return (
     <div className="bg-gray-50 dark:bg-gray-950">
@@ -55,24 +37,24 @@ export function AdminLayout() {
           </div>
           <nav className="mt-4">
             <div className="px-4 py-2 mb-2 rounded-md border-b border-gray-200 dark:border-gray-700">
-              <a href="/admin" className="block py-2 px-3 text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800 rounded-md transition-colors">
+              <Link to="/admin" className="block py-2 px-3 text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800 rounded-md transition-colors">
                 Dashboard
-              </a>
-              <a href="/users" className="block py-2 px-3 text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800 rounded-md transition-colors">
+              </Link>
+              <Link to="/admin/users" className="block py-2 px-3 text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800 rounded-md transition-colors">
                 Usuários
-              </a>
-              <a href="/posts" className="block py-2 px-3 text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800 rounded-md transition-colors">
+              </Link>
+              <Link to="/admin/posts" className="block py-2 px-3 text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800 rounded-md transition-colors">
                 Publicações
-              </a>
-              <a href="/categories" className="block py-2 px-3 text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800 rounded-md transition-colors">
+              </Link>
+              <Link to="/admin/categories" className="block py-2 px-3 text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800 rounded-md transition-colors">
                 Categorias
-              </a>
-              <a href="/reports" className="block py-2 px-3 text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800 rounded-md transition-colors">
+              </Link>
+              <Link to="/admin/reports" className="block py-2 px-3 text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800 rounded-md transition-colors">
                 Relatórios
-              </a>
-              <a href="/settings" className="block py-2 px-3 text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800 rounded-md transition-colors">
+              </Link>
+              <Link to="/admin/settings" className="block py-2 px-3 text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800 rounded-md transition-colors">
                 Configurações
-              </a>
+              </Link>
             </div>
           </nav>
           <div className="px-4 py-2 mt-4 border-t border-gray-200 dark:border-gray-700">

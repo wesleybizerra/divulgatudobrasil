@@ -1,13 +1,12 @@
-import { Outlet } from 'react-router-dom';
+import { Outlet, Link } from 'react-router-dom';
 import { useSupabase } from '../contexts/SupabaseContext';
-import { useState,useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import { Header } from './Header';
 import { Footer } from './Footer';
 
 export function MainLayout() {
-  const { user, supabase } = useSupabase();
+  const { supabase } = useSupabase();
   const [isSidebarOpen, setSidebarOpen] = useState(true);
-  const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     const checkAuth = async () => {
@@ -22,10 +21,9 @@ export function MainLayout() {
           window.document.title = `${profile.name} | DivulgaTudo Brasil`;
         }
       }
-      setLoading(false);
     };
     checkAuth();
-  }, []);
+  }, [supabase]);
 
   return (
     <div className="bg-bg bg-bg bg-white dark:bg-bg bg-gray-50 dark:bg-gray-900">
@@ -57,21 +55,21 @@ export function MainLayout() {
           </div>
           <nav className="mt-4">
             <div className="px-4 py-2 mb-2 rounded-md border-b border-gray-200 dark:border-gray-700">
-              <a href="/" className="block py-2 px-3 text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800 rounded-md transition-colors">
+              <Link to="/" className="block py-2 px-3 text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800 rounded-md transition-colors">
                 Início
-              </a>
-              <a href="/feed" className="block py-2 px-3 text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800 rounded-md transition-colors">
+              </Link>
+              <Link to="/feed" className="block py-2 px-3 text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800 rounded-md transition-colors">
                 Feed
-              </a>
-              <a href="/categorias" className="block py-2 px-3 text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800 rounded-md transition-colors">
+              </Link>
+              <Link to="/categorias" className="block py-2 px-3 text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800 rounded-md transition-colors">
                 Categorias
-              </a>
-              <a href="/dashboard" className="block py-2 px-3 text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800 rounded-md transition-colors">
+              </Link>
+              <Link to="/dashboard" className="block py-2 px-3 text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800 rounded-md transition-colors">
                 Dashboard
-              </a>
-              <a href="/admin" className="block py-2 px-3 text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800 rounded-md transition-colors">
+              </Link>
+              <Link to="/admin" className="block py-2 px-3 text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800 rounded-md transition-colors">
                 Admin
-              </a>
+              </Link>
             </div>
           </nav>
           <div className="px-4 py-2 mt-4 border-t border-gray-200 dark:border-gray-700">

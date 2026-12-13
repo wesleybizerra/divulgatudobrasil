@@ -1,55 +1,74 @@
-import { Link } from 'react-router-dom';
+import { Link, useParams, useNavigate } from 'react-router-dom';
 import { Play, Smartphone, Zap, Star } from 'lucide-react';
-import { useState,useEffect } from 'react';
-import { useParams } from 'react-router-dom';
+import { useState, useEffect, useRef, useCallback } from 'react';
 import { useSupabase } from '../contexts/SupabaseContext';
-import { postsService,categoriesService } from '../services/supabase';
+import { postsService, categoriesService } from '../services/supabase';
 import type { Post, Category as CategoryType } from '../types';
 import { motion } from 'framer-motion';
-import { Heart,MessageSquare,Globe,Plus,Loader2,LayoutGrid } from 'lucide-react';
-import { toast } from '../components/ui/toast';
+import { Heart, MessageSquare, Globe, Plus, Loader2, LayoutGrid, ArrowLeft } from 'lucide-react';
+
+type SortOption = 'recent' | 'popular' | 'trending' | 'most_liked' | 'most_commented' | 'most_viewed';
 
 export default function Category() {
   const { slug } = useParams<{ slug: string }>();
-  const { user } = useSupabase();
+  const navigate = useNavigate();
+  useSupabase();
 
+  const sentinelRef = useRef<HTMLDivElement>(null);
   const [category, setCategory] = useState<CategoryType | null>(null);
   const [posts, setPosts] = useState<Post[]>([]);
   const [subCategories, setSubCategories] = useState<CategoryType[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [hasMore, setHasMore] = useState(true);
   const [page, setPage] = useState(1);
-  const [sortBy, setSortBy] = useState<'recent' | 'popular' | 'trending' | 'most_liked' | 'most_commented' | 'most_viewed'>('recent');
+  const [sortBy, setSortBy] = useState<SortOption>('recent');
+  const [error, setError] = useState<string | null>(null);
 
-  useEffect(() => {
-    const loadCategory = async () => {
-      const { data, error } = await categoriesService.getBySlug(slug!);
-      if (error || !data) {
-        toast({ type: 'error', title: 'Categoria não encontrada' });
-        window.location.href = '/categorias';
+  const loadCategory = useCallback(async () => {
+    setIsLoading(true);
+    setError(null);
+    try {
+      const { data, error: catError } = await categoriesService.getBySlug(slug!);
+      if (catError || !data) {
+        setError('Categoria não encontrada');
         return;
       }
       setCategory(data);
       await loadSubCategories(data.id);
       loadPosts(true);
-    };
-    loadCategory();
+    } catch (err) {
+      console.error('Error loading category:', err);
+      setError('Erro ao carregar categoria');
+    } finally {
+      setIsLoading(false);
+    }
   }, [slug]);
 
+  useEffect(() => {
+    loadCategory();
+  }, [loadCategory]);
+
   const loadSubCategories = async (parentId: string) => {
-    const { data } = await categoriesService.getAll();
-    if (data) {
-      const subs = data.filter(c => c.parent_id === parentId && c.is_active);
-      setSubCategories(subs);
+    try {
+      const { data } = await categoriesService.getAll();
+      if (data) {
+        const subs = data.filter(c => c.parent_id === parentId && c.is_active);
+        setSubCategories(subs);
+      }
+    } catch (err) {
+      console.error('Error loading subcategories:', err);
     }
   };
 
   const loadPosts = async (reset = false) => {
+    if (!category) return;
     setIsLoading(true);
     try {
       const currentPage = reset ? 1 : page;
-      const { data } = await postsService.getFeed({ filter: sortBy, category: category?.id }, currentPage);
-      if (data) {
+      const { data, error: postsError } = await postsService.getFeed({ filter: sortBy, category: category.id }, currentPage);
+      if (postsError) {
+        console.error('Error loading posts:', postsError);
+      } else if (data) {
         if (reset) {
           setPosts(data.data);
         } else {
@@ -69,32 +88,67 @@ export default function Category() {
     loadPosts(false);
   };
 
+  const handleSortChange = (newSort: SortOption) => {
+    setSortBy(newSort);
+    setPage(1);
+    setHasMore(true);
+    loadPosts(true);
+  };
+
+  const handleRetry = () => {
+    loadCategory();
+  };
+
+  const handleBack = () => {
+    navigate('/categorias');
+  };
+
   if (isLoading && posts.length === 0) {
     return (
       <div className="min-h-screen bg-gray-50 dark:bg-gray-950 flex items-center justify-center p-4">
         <div className="w-full max-w-3xl mx-auto bg-white dark:bg-gray-800 rounded-xl shadow-lg p-8">
           <div className="text-center">
-            <h1 className="text-4xl font-bold text-gray-900 dark:text-white mb-4">Carregando categoria...</h1>
+            <div className="w-12 h-12 mx-auto mb-4 rounded-full border-4 border-primary-500 border-t-transparent animate-spin" />
+            <h1 className="text-2xl font-bold text-gray-900 dark:text-white mb-2">Carregando categoria...</h1>
+            <p className="text-gray-500 dark:text-gray-400">Buscando publicações</p>
           </div>
         </div>
       </div>
     );
   }
 
-  if (!category) {
+  if (error || !category) {
     return (
       <div className="min-h-screen bg-gray-50 dark:bg-gray-950 flex items-center justify-center p-4">
         <div className="w-full max-w-3xl mx-auto bg-white dark:bg-gray-800 rounded-xl shadow-lg p-8 text-center">
-          <h1 className="text-4xl font-bold text-gray-900 dark:text-white mb-4">Categoria não encontrada</h1>
-          <p className="text-gray-600 dark:text-gray-400 mb-6">A categoria solicitada não existe.</p>
-          <a href="/categorias" className="text-primary-600 dark:text-primary-400 hover:underline">Ver todas as categorias</a>
+          <div className="w-16 h-16 mx-auto mb-4 rounded-2xl bg-red-50 dark:bg-red-900/30 flex items-center justify-center">
+            <LayoutGrid className="w-8 h-8 text-red-500" />
+          </div>
+          <h1 className="text-2xl font-bold text-gray-900 dark:text-white mb-2">Categoria não encontrada</h1>
+          <p className="text-gray-600 dark:text-gray-400 mb-6">{error || 'A categoria solicitada não existe.'}</p>
+          <div className="flex items-center justify-center gap-4">
+            <button
+              onClick={handleRetry}
+              className="inline-flex items-center gap-2 px-6 py-3 bg-primary-600 text-white rounded-lg font-semibold hover:bg-primary-700 transition-colors"
+            >
+              <Loader2 className="w-5 h-5" />
+              Tentar novamente
+            </button>
+            <button
+              onClick={handleBack}
+              className="inline-flex items-center gap-2 px-6 py-3 border border-gray-300 dark:border-gray-700 text-gray-700 dark:text-gray-300 rounded-lg font-semibold hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors"
+            >
+              <ArrowLeft className="w-5 h-5" />
+              Voltar às categorias
+            </button>
+          </div>
         </div>
       </div>
     );
   }
 
   return (
-    <div className="min-h-screen bg-gray-50 dark:bg-gray-950">
+    <main className="min-h-screen bg-gray-50 dark:bg-gray-950">
       <div className="max-w-7xl mx-auto p-4 lg:p-6">
         {/* Breadcrumb */}
         <nav className="flex items-center gap-2 text-sm text-gray-500 dark:text-gray-400 mb-6" aria-label="Breadcrumb">
@@ -121,9 +175,9 @@ export default function Category() {
                 <div className="flex items-center gap-4 mt-2 text-sm text-gray-500 dark:text-gray-400">
                   <span>{category.post_count.toLocaleString()} publicações</span>
                   <span>•</span>
-                  <a href={`/categoria/${category.slug}`} className="text-primary-600 dark:text-primary-400 hover:underline">
+                  <Link to={`/categoria/${category.slug}`} className="text-primary-600 dark:text-primary-400 hover:underline">
                     Ver todas
-                  </a>
+                  </Link>
                 </div>
               </div>
             </div>
@@ -158,7 +212,7 @@ export default function Category() {
           <div className="flex items-center gap-2">
             <select
               value={sortBy}
-              onChange={e => setSortBy(e.target.value as any)}
+              onChange={e => setSortBy(e.target.value as typeof sortBy)}
               className="px-3 py-2 border border-gray-300 dark:border-gray-700 rounded-lg bg-white dark:bg-gray-800 text-sm focus:ring-2 focus:ring-primary-500 focus:border-transparent"
             >
               <option value="recent">Mais recentes</option>
@@ -199,10 +253,10 @@ export default function Category() {
             </div>
             <h3 className="text-lg font-medium text-gray-900 dark:text-white mb-2">Nenhuma publicação nesta categoria</h3>
             <p className="text-gray-500 dark:text-gray-400 mb-6">Seja o primeiro a publicar em {category.name}!</p>
-            <a href="/divulgar" className="inline-flex items-center gap-2 px-6 py-3 bg-primary-600 text-white rounded-lg font-semibold hover:bg-primary-700 transition-colors">
+            <Link to="/divulgar" className="inline-flex items-center gap-2 px-6 py-3 bg-primary-600 text-white rounded-lg font-semibold hover:bg-primary-700 transition-colors">
               <Plus className="w-5 h-5" />
               Criar publicação
-            </a>
+            </Link>
           </div>
         ) : (
           <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
@@ -213,7 +267,7 @@ export default function Category() {
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ duration: 0.4, delay: index * 0.05 }}
               >
-                <PostCard post={post} user={user} />
+                <PostCard post={post} />
               </motion.div>
             ))}
 
@@ -239,11 +293,11 @@ export default function Category() {
           </div>
         )}
       </div>
-    </div>
+    </main>
   );
 }
 
-function PostCard({ post, user }: { post: Post; user: any }) {
+function PostCard({ post }: { post: Post }) {
   const formatNumber = (num: number) => {
     if (num >= 1000000) return (num / 1000000).toFixed(1) + 'M';
     if (num >= 1000) return (num / 1000).toFixed(1) + 'K';

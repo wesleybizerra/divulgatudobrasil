@@ -1,7 +1,7 @@
-import { useState,useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import { useSupabase } from '../../contexts/SupabaseContext';
 import { motion } from 'framer-motion';
-import { Shield,Eye } from 'lucide-react';
+import { Shield, Settings } from 'lucide-react';
 import { useToast } from '../../components/ui/Toaster';
 
 export default function AdminSettings() {
@@ -9,19 +9,18 @@ export default function AdminSettings() {
   const { toast } = useToast();
   const [settings, setSettings] = useState<any[]>([]);
   const [isLoading, setIsLoading] = useState(true);
-  const [isEditing, setIsEditing] = useState(null);
-  const [editModal, setEditModal] = useState(null);
+  const [editModal, setEditModal] = useState<{ key: string; value: any } | null>(null);
 
   useEffect(() => {
     const loadSettings = async () => {
       setIsLoading(true);
       try {
-        const { data, error } = await supabase
+        const { data } = await supabase
           .from('site_settings')
           .select('*');
         if (data) setSettings(data);
-      } catch (error) {
-        console.error('Error loading settings:', error);
+      } catch (err) {
+        console.error('Error loading settings:', err);
       } finally {
         setIsLoading(false);
       }
@@ -94,7 +93,6 @@ export default function AdminSettings() {
                           e.preventDefault();
                           handleSave(setting.key, editModal.value);
                           setEditModal(null);
-                          setIsEditing(null);
                         }}>
                           <div className="space-y-2">
                             <input
@@ -127,7 +125,7 @@ export default function AdminSettings() {
               <h2 className="text-xl font-semibold text-gray-900 dark:text-white mb-4">Configurações Gerais</h2>
               <div className="space-y-4">
                 <div className="flex items-center gap-4">
-                  <SettingsIcon className="w-6 h-6 text-primary-600 dark:text-primary-400" />
+                  <Settings className="w-6 h-6 text-primary-600 dark:text-primary-400" />
                   <p>Configurações gerais da plataforma</p>
                 </div>
                 <p className="text-sm text-gray-600 dark:text-gray-400 mt-2">
@@ -137,7 +135,7 @@ export default function AdminSettings() {
 
               <div className="mt-6">
                 <div className="flex items-center gap-4">
-                  <SettingsIcon className="w-6 h-6 text-primary-600 dark:text-primary-400" />
+                  <Settings className="w-6 h-6 text-primary-600 dark:text-primary-400" />
                   <p className="text-gray-600 dark:text-gray-400">Segurança</p>
                 </div>
                 <p className="text-sm text-gray-500 dark:text-gray-400 mt-2">
@@ -147,7 +145,7 @@ export default function AdminSettings() {
 
               <div className="mt-6">
                 <div className="flex items-center gap-4">
-                  <ShieldIcon className="w-6 h-6 text-primary-600 dark:text-primary-400" />
+                  <Shield className="w-6 h-6 text-primary-600 dark:text-primary-400" />
                   <p className="text-gray-600 dark:text-gray-400">Segurança</p>
                 </div>
                 <p className="text-sm text-gray-500 dark:text-gray-400 mt-2">
@@ -158,22 +156,6 @@ export default function AdminSettings() {
           </div>
         )}
       </div>
-    </div>
-  );
-}
-
-function SettingsIcon({ className }: { className: string }) {
-  return (
-    <div className={className}>
-      <Shield className="w-6 h-6 text-primary-600 dark:text-primary-400" />
-    </div>
-  );
-}
-
-function ShieldIcon({ className }: { className: string }) {
-  return (
-    <div className={className}>
-      <Eye className="w-6 h-6 text-primary-600 dark:text-primary-400" />
     </div>
   );
 }

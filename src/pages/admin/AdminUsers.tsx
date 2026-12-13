@@ -1,9 +1,10 @@
 import { X } from 'lucide-react';
-import { useState,useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import { useSupabase } from '../../contexts/SupabaseContext';
 import { motion } from 'framer-motion';
-import { Search,Trash2,Edit,Shield,UserCheck,UserX } from 'lucide-react';
+import { Search, Trash2, Edit, Shield, UserCheck, UserX } from 'lucide-react';
 import { useToast } from '../../components/ui/Toaster';
+import { adminService } from '../../services/supabase';
 
 interface AdminUser {
   id: string;
@@ -102,25 +103,22 @@ export default function AdminUsers() {
     if (!editingUser) return;
 
     try {
-      const { error } = await supabase
-        .from('profiles')
-        .update({
-          is_banned: editBanned,
-        })
-        .eq('id', editingUser.id);
+      // Update ban status via admin RPC
+      if (editBanned !== editingUser.is_banned) {
+        if (editBanned) {
+          const { error } = await adminService.banUser(editingUser.id, 'Banido por administrador');
+          if (error) throw error;
+        } else {
+          const { error } = await adminService.unbanUser(editingUser.id);
+          if (error) throw error;
+        }
+      }
 
-      if (error) throw error;
-
-      // Update user roles
-      const { error: roleError } = await supabase
-        .from('user_roles')
-        .upsert({
-          user_id: editingUser.id,
-          role: editRole,
-          is_admin: editAdmin,
-        });
-
-      if (roleError) throw roleError;
+      // Update user role via admin RPC
+      if (editRole !== editingUser.role || editAdmin !== editingUser.is_admin) {
+        const { error } = await adminService.setUserRole(editingUser.id, editAdmin ? 'admin' : (editRole as 'admin' | 'moderator' | 'user'));
+        if (error) throw error;
+      }
 
       toast({ type: 'success', title: 'Usuário atualizado' });
       setEditingUser(null);
@@ -162,14 +160,17 @@ export default function AdminUsers() {
     if (!confirm('Tem certeza que deseja excluir este usuário?')) return;
 
     try {
-      const { error } = await supabase.auth.admin.deleteUser(userId);
+      // Note: Deleting a user requires service role, which is not available in frontend
+      // This should be done via a backend function or the admin would need to use Supabase dashboard
+      // For now, we'll ban the user instead
+      const { error } = await adminService.banUser(userId, 'Excluído por administrador');
       if (error) throw error;
 
-      toast({ type: 'success', title: 'Usuário excluído' });
+      toast({ type: 'success', title: 'Usuário banido (exclusão requer backend)' });
       setUsers(users.filter(u => u.id !== userId));
     } catch (error) {
       console.error('Error deleting user:', error);
-      toast({ type: 'error', title: 'Erro ao excluir usuário' });
+      toast({ type: 'error', title: 'Erro ao banir usuário' });
     }
   };
 

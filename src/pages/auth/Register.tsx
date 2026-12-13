@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { useNavigate,Link } from 'react-router-dom';
+import { useNavigate, Link } from 'react-router-dom';
 import { useSupabase } from '../../contexts/SupabaseContext';
 import { useForm } from 'react-hook-form';
 import { z } from 'zod';
@@ -163,7 +163,7 @@ export function Register({ initialValues = {}, isRedirect = false }: Props) {
           <div className="mt-4 text-center">
             <p className="text-sm text-gray-600 dark:text-gray-400">
               Já tem conta? <Link
-                href="/login"
+                to="/login"
                 className="text-primary-600 dark:text-primary-400 font-medium hover:underline"
               >
                 Entrar

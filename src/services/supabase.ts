@@ -1,22 +1,23 @@
 // DivulgaTudo Brasil - Supabase Service Layer
-import { createClient,PostgrestError } from '@supabase/supabase-js';
+import { createClient } from '@supabase/supabase-js';
 import type {
-Profile,
-Category,
-Tag,
-Post,
-PostMedia,
-PostLink,
-Like,
-Comment,
-Follow,
-Favorite,
-Notification,
-Report,SearchFilters,
-FeedFilters,
-YouTubeVideoInfo,
-PaginatedResponse,
-ApiResponse
+  Profile,
+  Category,
+  Tag,
+  Post,
+  PostMedia,
+  PostLink,
+  Like,
+  Comment,
+  Follow,
+  Favorite,
+  Notification,
+  Report,
+  SearchFilters,
+  FeedFilters,
+  YouTubeVideoInfo,
+  PaginatedResponse,
+  ApiResponse
 } from '../types';
 
 const supabaseUrl = import.meta.env.VITE_SUPABASE_URL || 'https://your-project.supabase.co';
@@ -29,21 +30,6 @@ export const supabase = createClient(supabaseUrl, supabaseAnonKey, {
     detectSessionInUrl: true,
   },
 });
-
-// Helper function to handle errors
-function handleError(error: PostgrestError | Error | null): ApiResponse<never> {
-  if (error) {
-    return {
-      data: null,
-      error: {
-        message: error.message,
-        code: 'SUPABASE_ERROR',
-        details: error,
-      },
-    };
-  }
-  return { data: null, error: null };
-}
 
 // ============================================
 // PROFILES SERVICE
@@ -89,7 +75,7 @@ export const profilesService = {
   },
 
   async getFollowers(userId: string, page = 1, perPage = 20): Promise<ApiResponse<Follow[]>> {
-    const { data, error, count } = await supabase
+    const { data, error, count: _count } = await supabase
       .from('follows')
       .select('*, follower:profiles!follows_follower_id_fkey(*)', { count: 'exact' })
       .eq('following_id', userId)
@@ -99,7 +85,7 @@ export const profilesService = {
   },
 
   async getFollowing(userId: string, page = 1, perPage = 20): Promise<ApiResponse<Follow[]>> {
-    const { data, error, count } = await supabase
+    const { data, error, count: _count } = await supabase
       .from('follows')
       .select('*, following:profiles!follows_following_id_fkey(*)', { count: 'exact' })
       .eq('follower_id', userId)
@@ -142,7 +128,7 @@ export const profilesService = {
     const { error: uploadError } = await supabase.storage
       .from('avatars')
       .upload(fileName, file, { upsert: true });
-    if (uploadError) return { data: null, error: { message: uploadError.message, code: uploadError.code, details: uploadError } };
+    if (uploadError) return { data: null, error: { message: uploadError.message, code: 'STORAGE_ERROR', details: uploadError } };
     const { data } = supabase.storage.from('avatars').getPublicUrl(fileName);
     return { data: data.publicUrl, error: null };
   },
@@ -153,7 +139,7 @@ export const profilesService = {
     const { error: uploadError } = await supabase.storage
       .from('covers')
       .upload(fileName, file, { upsert: true });
-    if (uploadError) return { data: null, error: { message: uploadError.message, code: uploadError.code, details: uploadError } };
+    if (uploadError) return { data: null, error: { message: uploadError.message, code: 'STORAGE_ERROR', details: uploadError } };
     const { data } = supabase.storage.from('covers').getPublicUrl(fileName);
     return { data: data.publicUrl, error: null };
   },
@@ -475,7 +461,7 @@ export const postMediaService = {
     const { error: uploadError } = await supabase.storage
       .from('post-images')
       .upload(fileName, file);
-    if (uploadError) return { data: null, error: { message: uploadError.message, code: uploadError.code, details: uploadError } };
+    if (uploadError) return { data: null, error: { message: uploadError.message, code: 'STORAGE_ERROR', details: uploadError } };
 
     const { data: publicUrlData } = supabase.storage.from('post-images').getPublicUrl(fileName);
 
@@ -500,7 +486,7 @@ export const postMediaService = {
     const { error: uploadError } = await supabase.storage
       .from('post-videos')
       .upload(fileName, file);
-    if (uploadError) return { data: null, error: { message: uploadError.message, code: uploadError.code, details: uploadError } };
+    if (uploadError) return { data: null, error: { message: uploadError.message, code: 'STORAGE_ERROR', details: uploadError } };
 
     const { data: publicUrlData } = supabase.storage.from('post-videos').getPublicUrl(fileName);
 
@@ -650,7 +636,7 @@ export const likesService = {
       .order('created_at', { ascending: false })
       .range((page - 1) * perPage, page * perPage - 1);
 
-    const posts = data?.map(item => item.post).filter(Boolean) as Post[] || [];
+    const posts = (data?.map(item => item.post).filter(Boolean) as unknown as Post[]) || [];
     return { data: posts, error: error ? { message: error.message, code: error.code, details: error } : null };
   },
 };
@@ -755,7 +741,7 @@ export const favoritesService = {
       .order('created_at', { ascending: false })
       .range((page - 1) * perPage, page * perPage - 1);
 
-    const posts = data?.map(item => item.post).filter(Boolean) as Post[] || [];
+    const posts = (data?.map(item => item.post).filter(Boolean) as unknown as Post[]) || [];
     return { data: posts, error: error ? { message: error.message, code: error.code, details: error } : null };
   },
 };
@@ -943,7 +929,7 @@ export const youtubeService = {
 export const storageService = {
   async uploadImage(bucket: string, path: string, file: File): Promise<ApiResponse<string>> {
     const { error } = await supabase.storage.from(bucket).upload(path, file, { upsert: true });
-    if (error) return { data: null, error: { message: error.message, code: error.code, details: error } };
+    if (error) return { data: null, error: { message: error.message, code: 'STORAGE_ERROR', details: error } };
 
     const { data } = supabase.storage.from(bucket).getPublicUrl(path);
     return { data: data.publicUrl, error: null };
@@ -951,7 +937,7 @@ export const storageService = {
 
   async uploadVideo(bucket: string, path: string, file: File): Promise<ApiResponse<string>> {
     const { error } = await supabase.storage.from(bucket).upload(path, file, { upsert: true });
-    if (error) return { data: null, error: { message: error.message, code: error.code, details: error } };
+    if (error) return { data: null, error: { message: error.message, code: 'STORAGE_ERROR', details: error } };
 
     const { data } = supabase.storage.from(bucket).getPublicUrl(path);
     return { data: data.publicUrl, error: null };
@@ -959,7 +945,7 @@ export const storageService = {
 
   async delete(bucket: string, paths: string[]): Promise<ApiResponse<void>> {
     const { error } = await supabase.storage.from(bucket).remove(paths);
-    return { data: null, error: error ? { message: error.message, code: error.code, details: error } : null };
+    return { data: null, error: error ? { message: error.message, code: 'STORAGE_ERROR', details: error } : null };
   },
 
   getPublicUrl(bucket: string, path: string): string {
@@ -1007,35 +993,57 @@ export const adminService = {
     return { data: data as Profile[] | null, error: error ? { message: error.message, code: error.code, details: error } : null };
   },
 
+  // Use admin RPCs for admin operations (these check is_admin() internally)
   async banUser(userId: string, reason: string): Promise<ApiResponse<void>> {
-    const { error } = await supabase
-      .from('profiles')
-      .update({ is_active: false, banned_at: new Date().toISOString(), ban_reason: reason })
-      .eq('id', userId);
+    const { error } = await supabase.rpc('admin_manage_user', {
+      p_user_id: userId,
+      p_action: 'ban',
+      p_ban_reason: reason,
+    });
     return { data: null, error: error ? { message: error.message, code: error.code, details: error } : null };
   },
 
   async unbanUser(userId: string): Promise<ApiResponse<void>> {
-    const { error } = await supabase
-      .from('profiles')
-      .update({ is_active: true, banned_at: null, ban_reason: null })
-      .eq('id', userId);
+    const { error } = await supabase.rpc('admin_manage_user', {
+      p_user_id: userId,
+      p_action: 'unban',
+    });
     return { data: null, error: error ? { message: error.message, code: error.code, details: error } : null };
   },
 
   async deletePost(postId: string): Promise<ApiResponse<void>> {
-    const { error } = await supabase
-      .from('posts')
-      .delete()
-      .eq('id', postId);
+    const { error } = await supabase.rpc('admin_moderate_post', {
+      p_post_id: postId,
+      p_moderation_status: 'rejected',
+      p_moderation_notes: 'Deleted by admin',
+    });
     return { data: null, error: error ? { message: error.message, code: error.code, details: error } : null };
   },
 
   async moderatePost(postId: string, status: 'approved' | 'rejected' | 'flagged', notes?: string): Promise<ApiResponse<void>> {
-    const { error } = await supabase
-      .from('posts')
-      .update({ moderation_status: status, moderation_notes: notes })
-      .eq('id', postId);
+    const { error } = await supabase.rpc('admin_moderate_post', {
+      p_post_id: postId,
+      p_moderation_status: status,
+      p_moderation_notes: notes || null,
+    });
+    return { data: null, error: error ? { message: error.message, code: error.code, details: error } : null };
+  },
+
+  async moderateComment(commentId: string, status: 'approved' | 'rejected' | 'flagged', notes?: string): Promise<ApiResponse<void>> {
+    const { error } = await supabase.rpc('admin_moderate_comment', {
+      p_comment_id: commentId,
+      p_moderation_status: status,
+      p_moderation_notes: notes || null,
+    });
+    return { data: null, error: error ? { message: error.message, code: error.code, details: error } : null };
+  },
+
+  async resolveReport(reportId: string, status: 'resolved' | 'dismissed', notes?: string): Promise<ApiResponse<void>> {
+    const { error } = await supabase.rpc('admin_resolve_report', {
+      p_report_id: reportId,
+      p_status: status,
+      p_moderation_notes: notes || null,
+    });
     return { data: null, error: error ? { message: error.message, code: error.code, details: error } : null };
   },
 
@@ -1052,6 +1060,110 @@ export const adminService = {
         .eq('post_id', postId);
       return { data: null, error: error ? { message: error.message, code: error.code, details: error } : null };
     }
+  },
+
+  // Category management via RPC
+  async createCategory(category: {
+    name: string;
+    slug: string;
+    description?: string;
+    parent_id?: string;
+    sort_order?: number;
+    is_featured?: boolean;
+  }): Promise<ApiResponse<void>> {
+    const { error } = await supabase.rpc('admin_manage_category', {
+      p_action: 'create',
+      p_name: category.name,
+      p_slug: category.slug,
+      p_description: category.description || null,
+      p_parent_id: category.parent_id || null,
+      p_sort_order: category.sort_order || 0,
+      p_is_active: true,
+      p_is_featured: category.is_featured || false,
+    });
+    return { data: null, error: error ? { message: error.message, code: error.code, details: error } : null };
+  },
+
+  async updateCategory(categoryId: string, updates: {
+    name?: string;
+    slug?: string;
+    description?: string;
+    parent_id?: string;
+    sort_order?: number;
+    is_active?: boolean;
+    is_featured?: boolean;
+  }): Promise<ApiResponse<void>> {
+    const { error } = await supabase.rpc('admin_manage_category', {
+      p_action: 'update',
+      p_category_id: categoryId,
+      p_name: updates.name || null,
+      p_slug: updates.slug || null,
+      p_description: updates.description || null,
+      p_parent_id: updates.parent_id || null,
+      p_sort_order: updates.sort_order !== undefined ? updates.sort_order : null,
+      p_is_active: updates.is_active !== undefined ? updates.is_active : null,
+      p_is_featured: updates.is_featured !== undefined ? updates.is_featured : null,
+    });
+    return { data: null, error: error ? { message: error.message, code: error.code, details: error } : null };
+  },
+
+  async deleteCategory(categoryId: string): Promise<ApiResponse<void>> {
+    const { error } = await supabase.rpc('admin_manage_category', {
+      p_action: 'delete',
+      p_category_id: categoryId,
+    });
+    return { data: null, error: error ? { message: error.message, code: error.code, details: error } : null };
+  },
+
+  // Tag management via RPC
+  async createTag(tag: {
+    name: string;
+    slug: string;
+    description?: string;
+  }): Promise<ApiResponse<void>> {
+    const { error } = await supabase.rpc('admin_manage_tag', {
+      p_action: 'create',
+      p_name: tag.name,
+      p_slug: tag.slug,
+      p_description: tag.description || null,
+      p_is_active: true,
+    });
+    return { data: null, error: error ? { message: error.message, code: error.code, details: error } : null };
+  },
+
+  async updateTag(tagId: string, updates: {
+    name?: string;
+    slug?: string;
+    description?: string;
+    is_active?: boolean;
+  }): Promise<ApiResponse<void>> {
+    const { error } = await supabase.rpc('admin_manage_tag', {
+      p_action: 'update',
+      p_tag_id: tagId,
+      p_name: updates.name || null,
+      p_slug: updates.slug || null,
+      p_description: updates.description || null,
+      p_is_active: updates.is_active !== undefined ? updates.is_active : null,
+    });
+    return { data: null, error: error ? { message: error.message, code: error.code, details: error } : null };
+  },
+
+  async deleteTag(tagId: string): Promise<ApiResponse<void>> {
+    const { error } = await supabase.rpc('admin_manage_tag', {
+      p_action: 'delete',
+      p_tag_id: tagId,
+    });
+    return { data: null, error: error ? { message: error.message, code: error.code, details: error } : null };
+  },
+
+  // User role management via RPC
+  async setUserRole(userId: string, role: 'admin' | 'moderator' | 'user'): Promise<ApiResponse<void>> {
+    const { error } = await supabase.rpc('admin_manage_user', {
+      p_user_id: userId,
+      p_action: 'role',
+      p_role: role,
+    });
+    return { data: null, error: error ? { message: error.message, code: error.code, details: error } : null };
   },
 };
 

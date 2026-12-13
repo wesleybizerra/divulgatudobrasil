@@ -1,42 +1,39 @@
-import { AlertCircle } from 'lucide-react';
 import { useState } from 'react';
-import { useNavigate,Link } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
 import { motion } from 'framer-motion';
-import { ArrowLeft,Mail,CheckCircle,Loader2 } from 'lucide-react';
+import { ArrowLeft, Lock, CheckCircle, Loader2, AlertCircle } from 'lucide-react';
 import { useSupabase } from '../../contexts/SupabaseContext';
 import { useToast } from '../../components/ui/Toaster';
 
 export default function ResetPassword() {
   const { supabase } = useSupabase();
   const { toast } = useToast();
-  const navigate = useNavigate();
   const [isLoading, setIsLoading] = useState(false);
   const [isCompleted, setIsCompleted] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [password, setPassword] = useState('');
-  const [confirmPassword, setConfirmPassword] = useState('');
 
-  const { register, handleSubmit, reset } = useForm();
+  const { register, handleSubmit, formState: { errors } } = useForm();
 
   const onSubmit = async (data: { password: string; confirmPassword: string }) => {
     setError(null);
-    if (password !== confirmPassword) {
+    if (data.password !== data.confirmPassword) {
       setError('As senhas não coincidem');
       return;
     }
     setIsLoading(true);
     try {
-      const { error } = await supabase.auth.updatePassword({
-        oldPassword: data.password,
-        newPassword: data.confirmPassword,
+      const { error } = await supabase.auth.updateUser({
+        password: data.password,
       });
       if (error) throw error;
       setIsCompleted(true);
       toast({ type: 'success', title: 'Senha atualizada', message: 'Sua senha foi atualizada com sucesso.' });
-    } catch (err: any) {
-      setError(err.message);
-      toast({ type: 'error', title: 'Erro', message: err.message });
+    } catch (err) {
+      const message = err instanceof Error ? err.message : 'Erro ao atualizar senha';
+      setError(message);
+      toast({ type: 'error', title: 'Erro', message });
     } finally {
       setIsLoading(false);
     }
@@ -85,7 +82,7 @@ export default function ResetPassword() {
                     Nova senha
                   </label>
                   <div className="relative">
-                    <Mail className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400" />
+                    <Lock className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400" />
                     <input
                       {...register('password', {
                         required: 'Senha é obrigatória',
@@ -93,6 +90,7 @@ export default function ResetPassword() {
                           value: /.{8,}/,
                           message: 'Senha deve ter ao menos 8 caracteres',
                         },
+                        onChange: (e) => setPassword(e.target.value),
                       })}
                       id="password"
                       type="password"
@@ -101,7 +99,7 @@ export default function ResetPassword() {
                     />
                   </div>
                   {errors.password && (
-                    <p className="mt-1 text-sm text-red-600 dark:text-red-400">{errors.password.message}</p>
+                    <p className="mt-1 text-sm text-red-600 dark:text-red-400">{(errors.password as { message?: string }).message || 'Senha inválida'}</p>
                   )}
                 </div>
 
@@ -110,7 +108,7 @@ export default function ResetPassword() {
                     Confirmar senha
                   </label>
                   <div className="relative">
-                    <Mail className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400" />
+                    <Lock className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400" />
                     <input
                       {...register('confirmPassword', {
                         required: 'Confirmação de senha é obrigatória',
@@ -123,7 +121,7 @@ export default function ResetPassword() {
                     />
                   </div>
                   {errors.confirmPassword && (
-                    <p className="mt-1 text-sm text-red-600 dark:text-red-400">{errors.confirmPassword.message}</p>
+                    <p className="mt-1 text-sm text-red-600 dark:text-red-400">{(errors.confirmPassword as { message?: string }).message || 'Senhas não coincidem'}</p>
                   )}
                 </div>
 

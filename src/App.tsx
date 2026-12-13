@@ -17,6 +17,7 @@ import Dashboard from './pages/Dashboard';
 import Feed from './pages/Feed';
 import Search from './pages/Search';
 import Category from './pages/Category';
+import Categories from './pages/Categories';
 import AdminDashboard from './pages/admin/AdminDashboard';
 import AdminUsers from './pages/admin/AdminUsers';
 import AdminPosts from './pages/admin/AdminPosts';
@@ -51,18 +52,45 @@ function AdminRoute({ children }: { children: React.ReactNode }) {
 
   React.useEffect(() => {
     const checkAdmin = async () => {
-      if (user) {
-        const { data } = await supabase
-          .from('user_roles')
-          .select('role')
-          .eq('user_id', user.id)
-          .eq('role', 'admin')
-          .single();
-        setIsAdmin(!!data);
-      } else {
+      if (!user) {
         setIsAdmin(false);
+        setLoading(false);
+        return;
       }
-      setLoading(false);
+
+      try {
+        // First, try the is_admin() SECURITY DEFINER function
+        const { data, error } = await supabase.rpc('is_admin', { p_user_id: user.id });
+
+        if (error) {
+          console.warn('is_admin RPC error, falling back to profile check:', error);
+          // Fallback: check user's profile for is_admin and admin_autorizado
+          const { data: profile } = await supabase
+            .from('profiles')
+            .select('is_admin, admin_autorizado')
+            .eq('id', user.id)
+            .single();
+
+          setIsAdmin(!!(profile?.is_admin && profile?.admin_autorizado));
+        } else {
+          setIsAdmin(!!data);
+        }
+      } catch (err) {
+        console.error('Admin check failed:', err);
+        // Final fallback: check user's profile
+        try {
+          const { data: profile } = await supabase
+            .from('profiles')
+            .select('is_admin, admin_autorizado')
+            .eq('id', user.id)
+            .single();
+          setIsAdmin(!!(profile?.is_admin && profile?.admin_autorizado));
+        } catch {
+          setIsAdmin(false);
+        }
+      } finally {
+        setLoading(false);
+      }
     };
     checkAdmin();
   }, [user, supabase]);
@@ -96,7 +124,9 @@ function App() {
           <Route path="auth/callback" element={<AuthCallback />} />
           <Route path="feed" element={<Feed />} />
           <Route path="search" element={<Search />} />
-          <Route path="category/:slug" element={<Category />} />
+          <Route path="categorias" element={<Categories />} />
+          <Route path="categoria/:slug" element={<Category />} />
+          <Route path="perfil" element={<Profile />} />
           <Route path="perfil/:username" element={<Profile />} />
           <Route path="divulgacao/:slug/:id" element={<PostDetail />} />
 

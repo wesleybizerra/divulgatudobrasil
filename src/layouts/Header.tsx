@@ -10,7 +10,7 @@ export function Header() {
   const [isProfileOpen, setIsProfileOpen] = useState(false);
   const [isDark, setIsDark] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
-  const [notifications, setNotifications] = useState(0);
+  const [notifications] = useState(0);
 
   useEffect(() => {
     const saved = localStorage.getItem('theme');

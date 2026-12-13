@@ -1,10 +1,11 @@
 import { useState,useEffect } from 'react';
 import { useSupabase } from '../contexts/SupabaseContext';
-import { postsService,profilesService } from '../services/supabase';
+import { postsService } from '../services/supabase';
 import { type Post } from '../types';
 import { motion } from 'framer-motion';
 import { Heart,MessageSquare,Calendar,Globe,BarChart,TrendingUp,Plus,Edit,Trash2 } from 'lucide-react';
 import { formatDistanceToNow } from 'date-fns';
+import { toast } from '../components/ui/toast';
 
 export default function Dashboard() {
   const { user } = useSupabase();
@@ -22,19 +23,20 @@ export default function Dashboard() {
     const loadDashboard = async () => {
       setIsLoading(true);
       try {
-        const [postsData, draftsData, statsData] = await Promise.all([
+        const [postsData, draftsData, allPostsData] = await Promise.all([
           postsService.getUserPosts(user!.id),
-          postsService.getUserPosts(user!.id, 1, 20, { status: 'draft' }),
-          profilesService.getUserPosts(user!.id).then(data => {
-            const totalViews = data.data.reduce((sum, p) => sum + p.view_count, 0);
-            const totalLikes = data.data.reduce((sum, p) => sum + p.like_count, 0);
-            const totalComments = data.data.reduce((sum, p) => sum + p.comment_count, 0);
-            return { views: totalViews, likes: totalLikes, comments: totalComments, posts: data.data.length };
-          })
+          postsService.getUserPosts(user!.id, 1, 20),
+          postsService.getUserPosts(user!.id, 1, 100),
         ]);
-        if (postsData.data) setPosts(postsData.data);
-        if (draftsData.data) setDrafts(draftsData.data);
-        if (statsData) setStats(statsData);
+        if (postsData.data) setPosts(postsData.data.data);
+        if (draftsData.data) setDrafts(draftsData.data.data.filter(p => p.status === 'draft'));
+        if (allPostsData.data) {
+          const allPosts = allPostsData.data.data;
+          const totalViews = allPosts.reduce((sum, p) => sum + p.view_count, 0);
+          const totalLikes = allPosts.reduce((sum, p) => sum + p.like_count, 0);
+          const totalComments = allPosts.reduce((sum, p) => sum + p.comment_count, 0);
+          setStats({ views: totalViews, likes: totalLikes, comments: totalComments, posts: allPosts.length });
+        }
       } catch (error) {
         console.error('Error loading dashboard:', error);
       } finally {
@@ -193,9 +195,9 @@ function StatCard({ title, value, icon, color }: { title: string; value: string;
       <div className="flex items-center justify-between">
         <div>
           <p className="text-sm font-medium text-gray-600 dark:text-gray-400">{title}</p>
-          <p className="text-3xl font-bold {color} mt-1">{value}</p>
+          <p className={`text-3xl font-bold ${color} mt-1`}>{value}</p>
         </div>
-        <div className="w-12 h-12 rounded-xl bg-primary-100 dark:bg-primary-900/30 flex items-center justify-center {color}">
+        <div className={`w-12 h-12 rounded-xl bg-primary-100 dark:bg-primary-900/30 flex items-center justify-center ${color}`}>
           {icon}
         </div>
       </div>

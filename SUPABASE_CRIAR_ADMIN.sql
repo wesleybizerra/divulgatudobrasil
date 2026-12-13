@@ -6,6 +6,7 @@
 -- A função impede auto-promoção, só permite se não houver admin existente,
 -- exige email confirmado, perfil existente, e usa lock EXCLUSIVE para concorrência.
 -- Permite promover usuário que já possui role comum (sem duplicar).
+-- ERRO 6 CORRIGIDO: Considera expires_at > NOW() como admin ativo; garante consistência user_roles <-> profiles.is_admin
 -- ============================================================================
 
 BEGIN;
@@ -22,19 +23,21 @@ DECLARE
     v_profile_exists BOOLEAN;
     v_email_confirmed BOOLEAN;
     v_existing_role TEXT;
+    v_existing_expires_at TIMESTAMPTZ;
 BEGIN
     -- Lock na tabela user_roles para evitar concorrência
     LOCK TABLE public.user_roles IN EXCLUSIVE MODE;
 
-    -- Verificar se já existe admin ativo
+    -- Verificar se já existe admin ativo (expires_at IS NULL OU expires_at > NOW())
     SELECT EXISTS (
         SELECT 1 FROM public.user_roles ur
         JOIN public.profiles p ON p.id = ur.user_id
-        WHERE ur.role = 'admin' AND ur.expires_at IS NULL
+        WHERE ur.role = 'admin'
+        AND (ur.expires_at IS NULL OR ur.expires_at > NOW())
     ) INTO v_admin_exists;
 
     IF v_admin_exists THEN
-        RAISE EXCEPTION 'Já existe um administrador no sistema. Use o painel de admin para gerenciar roles.';
+        RAISE EXCEPTION 'Já existe um administrador ativo no sistema. Use o painel de admin para gerenciar roles.';
     END IF;
 
     -- Buscar user_id pelo email
@@ -59,27 +62,39 @@ BEGIN
         RAISE EXCEPTION 'Perfil do usuário com email % não existe. Crie o perfil primeiro.', p_email;
     END IF;
 
-    -- Verificar se já tem alguma role (permitir promover, apenas não duplicar admin)
-    SELECT role INTO v_existing_role
+    -- Verificar se já tem alguma role
+    SELECT role, expires_at INTO v_existing_role, v_existing_expires_at
     FROM public.user_roles
     WHERE user_id = v_user_id
     LIMIT 1;
 
     IF v_existing_role IS NOT NULL THEN
-        -- Usuário já tem role - atualizar para admin se não for admin
-        IF v_existing_role <> 'admin' THEN
-            UPDATE public.user_roles SET role = 'admin', granted_by = NULL WHERE user_id = v_user_id;
+        -- Usuário já tem role
+        IF v_existing_role = 'admin' THEN
+            -- Se já é admin mas expires_at expirou, reativar
+            IF v_existing_expires_at IS NOT NULL AND v_existing_expires_at <= NOW() THEN
+                UPDATE public.user_roles
+                SET role = 'admin', expires_at = NULL, granted_by = NULL
+                WHERE user_id = v_user_id;
+                UPDATE public.profiles SET is_admin = TRUE WHERE id = v_user_id;
+                RAISE NOTICE 'Administrador reativado para %', p_email;
+                RETURN;
+            ELSE
+                RAISE EXCEPTION 'Usuário já é administrador ativo.';
+            END IF;
         ELSE
-            RAISE EXCEPTION 'Usuário já é administrador.';
+            -- Promover role existente para admin
+            UPDATE public.user_roles
+            SET role = 'admin', expires_at = NULL, granted_by = NULL
+            WHERE user_id = v_user_id;
+            UPDATE public.profiles SET is_admin = TRUE WHERE id = v_user_id;
         END IF;
     ELSE
         -- Inserir nova role de admin
-        INSERT INTO public.user_roles (user_id, role, granted_by)
-        VALUES (v_user_id, 'admin', NULL);
+        INSERT INTO public.user_roles (user_id, role, granted_by, expires_at)
+        VALUES (v_user_id, 'admin', NULL, NULL);
+        UPDATE public.profiles SET is_admin = TRUE WHERE id = v_user_id;
     END IF;
-
-    -- Atualizar flag is_admin no profile
-    UPDATE public.profiles SET is_admin = TRUE WHERE id = v_user_id;
 
     RAISE NOTICE 'Primeiro administrador criado/promovido com sucesso para %', p_email;
 END;

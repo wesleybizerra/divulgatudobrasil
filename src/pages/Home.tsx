@@ -210,7 +210,6 @@ export default function Home() {
   const [recentPosts, setRecentPosts] = useState<Post[]>([]);
   const [popularPosts, setPopularPosts] = useState<Post[]>([]);
   const [videoPosts, setVideoPosts] = useState<Post[]>([]);
-  const [featuredCreators, setFeaturedCreators] = useState<Post['author'][]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
   const [stats, setStats] = useState({ users: 0, posts: 0, views: 0, likes: 0 });
   const [loading, setLoading] = useState(true);
@@ -539,72 +538,6 @@ export default function Home() {
                 <PostCard post={post} />
               </motion.div>
             ))}
-          </div>
-        </div>
-      </section>
-
-      {/* Featured Creators */}
-      <section className="py-20 lg:py-28 bg-white dark:bg-gray-900">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <SectionHeader
-            title="Criadores em Destaque"
-            subtitle="Conheça os principais criadores da plataforma"
-            action={
-              <Link to="/criadores" className="text-primary-600 dark:text-primary-400 font-medium hover:underline flex items-center gap-1">
-                Ver todos <ChevronRight className="w-4 h-4" />
-              </Link>
-            }
-          />
-
-          <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-6">
-            {featuredCreators.length > 0 ? (
-              featuredCreators.map((creator, index) => (
-                <motion.div
-                  key={creator.id}
-                  initial={{ opacity: 0, y: 20 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ duration: 0.4, delay: index * 0.05 }}
-                  className="group p-6 bg-gray-50 dark:bg-gray-800 rounded-2xl border border-gray-200 dark:border-gray-700 hover:border-primary-300 dark:hover:border-primary-700 transition-colors"
-                >
-                  <Link to={`/perfil/${creator.username}`} className="block">
-                    <div className="relative w-24 h-24 mx-auto mb-4">
-                      <div className="w-full h-full rounded-full bg-gradient-to-br from-primary-500 to-primary-700 flex items-center justify-center text-white text-3xl font-bold">
-                        {creator.display_name?.[0] || creator.username?.[0] || 'U'}
-                      </div>
-                      {creator.is_verified && (
-                        <div className="absolute bottom-0 right-0 w-6 h-6 bg-primary-500 rounded-full flex items-center justify-center border-2 border-white dark:border-gray-900">
-                          <svg className="w-4 h-4 text-white" fill="currentColor" viewBox="0 0 24 24">
-                            <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 15l-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z"/>
-                          </svg>
-                        </div>
-                      )}
-                    </div>
-                    <h4 className="text-lg font-semibold text-gray-900 dark:text-white text-center group-hover:text-primary-600 dark:group-hover:text-primary-400 transition-colors">
-                      {creator.display_name || creator.username}
-                    </h4>
-                    {creator.bio && (
-                      <p className="text-sm text-gray-600 dark:text-gray-400 text-center mt-1 line-clamp-2">
-                        {creator.bio}
-                      </p>
-                    )}
-                  </Link>
-                </motion.div>
-              ))
-            ) : (
-              [1, 2, 3, 4].map((i) => (
-                <motion.div
-                  key={i}
-                  initial={{ opacity: 0, y: 20 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ duration: 0.4, delay: i * 0.05 }}
-                  className="p-6 bg-gray-50 dark:bg-gray-800 rounded-2xl border border-gray-200 dark:border-gray-700 animate-pulse"
-                >
-                  <div className="w-24 h-24 mx-auto mb-4 rounded-full bg-gray-200 dark:bg-gray-700" />
-                  <div className="h-6 bg-gray-200 dark:bg-gray-700 rounded w-3/4 mx-auto mb-2" />
-                  <div className="h-4 bg-gray-200 dark:bg-gray-700 rounded w-1/2 mx-auto" />
-                </motion.div>
-              ))
-            )}
           </div>
         </div>
       </section>
