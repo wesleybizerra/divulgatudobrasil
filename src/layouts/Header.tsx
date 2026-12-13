@@ -1,245 +1,634 @@
-import { Link,useLocation } from 'react-router-dom';
-import { useState,useEffect } from 'react';
-import { Menu,X,Search,Bell,User,LogOut,Plus,Sun,Moon,Settings } from 'lucide-react';
-import { useSupabase } from "../contexts/SupabaseContext";
+import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { useState, useEffect, useRef, useCallback } from 'react';
+import {
+  Menu,
+  X,
+  Search,
+  Bell,
+  User,
+  LogOut,
+  Plus,
+  Sun,
+  Moon,
+  Settings,
+  ChevronDown,
+  Sparkles,
+  LayoutDashboard,
+  Shield,
+} from 'lucide-react';
+import { useSupabase } from '../contexts/SupabaseContext';
+import { motion, AnimatePresence } from 'framer-motion';
+import { CinematicBackground } from '../components/CinematicBackground';
+
+interface NavItem {
+  label: string;
+  href: string;
+  icon?: React.ReactNode;
+  badge?: string | number;
+  external?: boolean;
+}
+
+const NAV_ITEMS: NavItem[] = [
+  { label: 'Feed', href: '/feed', icon: <LayoutDashboard className="w-4 h-4" /> },
+  { label: 'Explorar', href: '/search', icon: <Sparkles className="w-4 h-4" /> },
+  { label: 'Categorias', href: '/categorias', icon: <Shield className="w-4 h-4" /> },
+];
+
+const USER_MENU_ITEMS = [
+  { label: 'Meu Perfil', href: '/perfil', icon: User },
+  { label: 'Dashboard', href: '/dashboard', icon: LayoutDashboard },
+  { label: 'Configurações', href: '/settings', icon: Settings },
+];
 
 export function Header() {
-  const { user, signOut } = useSupabase();
+  const { user, signOut, session } = useSupabase();
   const location = useLocation();
+  const navigate = useNavigate();
+
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [isProfileOpen, setIsProfileOpen] = useState(false);
+  const [isNotificationsOpen, setIsNotificationsOpen] = useState(false);
   const [isDark, setIsDark] = useState(false);
+  const [isScrolled, setIsScrolled] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
+  const [searchFocused, setSearchFocused] = useState(false);
   const [notifications] = useState(0);
 
+  const profileMenuRef = useRef<HTMLDivElement>(null);
+  const notificationsMenuRef = useRef<HTMLDivElement>(null);
+  const searchInputRef = useRef<HTMLInputElement>(null);
+
+  // Theme initialization
   useEffect(() => {
     const saved = localStorage.getItem('theme');
-    if (saved === 'dark' || (!saved && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
-      setIsDark(true);
-      document.documentElement.classList.add('dark');
+    const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+    const shouldBeDark = saved === 'dark' || (!saved && prefersDark);
+    setIsDark(shouldBeDark);
+    document.documentElement.classList.toggle('dark', shouldBeDark);
+  }, []);
+
+  useEffect(() => {
+    document.documentElement.classList.toggle('dark', isDark);
+    localStorage.setItem('theme', isDark ? 'dark' : 'light');
+  }, [isDark]);
+
+  // Scroll effect
+  useEffect(() => {
+    const handleScroll = () => {
+      setIsScrolled(window.scrollY > 20);
+    };
+    window.addEventListener('scroll', handleScroll, { passive: true });
+    handleScroll();
+    return () => window.removeEventListener('scroll', handleScroll);
+  }, []);
+
+  // Click outside handlers
+  const handleClickOutside = useCallback((event: MouseEvent, ref: React.RefObject<HTMLDivElement>, setter: (value: boolean) => void) => {
+    if (ref.current && !ref.current.contains(event.target as Node)) {
+      setter(false);
     }
   }, []);
 
   useEffect(() => {
-    if (isDark) {
-      document.documentElement.classList.add('dark');
-      localStorage.setItem('theme', 'dark');
-    } else {
-      document.documentElement.classList.remove('dark');
-      localStorage.setItem('theme', 'light');
-    }
-  }, [isDark]);
+    const handleClick = (event: MouseEvent) => {
+      handleClickOutside(event, profileMenuRef, setIsProfileOpen);
+      handleClickOutside(event, notificationsMenuRef, setIsNotificationsOpen);
+    };
+    document.addEventListener('mousedown', handleClick);
+    return () => document.removeEventListener('mousedown', handleClick);
+  }, [handleClickOutside]);
+
+  // Keyboard navigation
+  useEffect(() => {
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setIsProfileOpen(false);
+        setIsNotificationsOpen(false);
+        setIsMenuOpen(false);
+        setSearchFocused(false);
+      }
+    };
+    document.addEventListener('keydown', handleKeyDown);
+    return () => document.removeEventListener('keydown', handleKeyDown);
+  }, []);
 
   const handleSearch = (e: React.FormEvent) => {
     e.preventDefault();
     if (searchQuery.trim()) {
-      window.location.href = `/search?q=${encodeURIComponent(searchQuery.trim())}`;
+      navigate(`/search?q=${encodeURIComponent(searchQuery.trim())}`);
+      setSearchQuery('');
+      setSearchFocused(false);
     }
   };
 
+  const handleSignOut = async () => {
+    await signOut();
+    setIsProfileOpen(false);
+    navigate('/');
+  };
+
+  const getInitials = (name?: string | null, email?: string | null) => {
+    if (name) {
+      return name
+        .split(' ')
+        .map((n) => n[0])
+        .join('')
+        .toUpperCase()
+        .slice(0, 2);
+    }
+    return email?.[0]?.toUpperCase() || 'U';
+  };
+
   return (
-    <header className="sticky top-0 z-50 bg-white/80 dark:bg-gray-900/80 backdrop-blur-sm border-b border-gray-200 dark:border-gray-700">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="flex items-center justify-between h-16">
-          <div className="flex items-center space-x-8">
-            <button
-              className="md:hidden p-2 rounded-md text-gray-500 hover:text-gray-900 dark:text-gray-400 dark:hover:text-white"
-              onClick={() => setIsMenuOpen(!isMenuOpen)}
-            >
-              {isMenuOpen ? <X className="w-6 h-6" /> : <Menu className="w-6 h-6" />}
-            </button>
+    <>
+      {/* Cinematic Background (only on landing pages) */}
+      {(location.pathname === '/' || location.pathname === '/categorias') && (
+        <CinematicBackground intensity="subtle" />
+      )}
 
-            <Link to="/" className="flex items-center space-x-2">
-              <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-primary-500 to-primary-700 flex items-center justify-center">
-                <span className="text-white font-bold text-lg">DBB</span>
-              </div>
-              <span className="hidden sm:block text-xl font-bold text-gray-900 dark:text-white">
-                DivulgaTudo Brasil
-              </span>
-            </Link>
+      <header
+        className={`
+          sticky top-0 z-50 transition-all duration-300 ease-out
+          ${isScrolled ? 'bg-white/90 dark:bg-neutral-950/90 backdrop-blur-xl shadow-lg' : 'bg-white/80 dark:bg-neutral-950/80 backdrop-blur-lg'}
+          border-b border-neutral-200/50 dark:border-neutral-800/50
+        `}
+        role="banner"
+      >
+        <div className="container mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="flex items-center justify-between h-16 lg:h-18 gap-4">
+            {/* Left Section - Logo & Primary Nav */}
+            <div className="flex items-center gap-2 lg:gap-8 flex-1 lg:flex-none min-w-0">
+              {/* Mobile Menu Button */}
+              <button
+                className="lg:hidden p-2 rounded-xl text-neutral-500 hover:text-neutral-900 dark:text-neutral-400 dark:hover:text-neutral-100 hover:bg-neutral-100 dark:hover:bg-neutral-800 transition-all duration-200"
+                onClick={() => setIsMenuOpen(!isMenuOpen)}
+                aria-label={isMenuOpen ? 'Fechar menu' : 'Abrir menu'}
+                aria-expanded={isMenuOpen}
+                aria-controls="mobile-menu"
+              >
+                <span className="sr-only">{isMenuOpen ? 'Fechar menu' : 'Abrir menu'}</span>
+                {isMenuOpen ? <X className="w-6 h-6" /> : <Menu className="w-6 h-6" />}
+              </button>
 
-            <div className="hidden md:flex items-center space-x-6">
+              {/* Logo */}
               <Link
-                to="/feed"
-                className={`text-sm font-medium transition-colors ${
-                  location.pathname === '/feed' ? 'text-primary-600 dark:text-primary-400' : 'text-gray-500 hover:text-gray-900 dark:text-gray-400 dark:hover:text-white'
-                }`}
+                to="/"
+                className="flex items-center gap-2 lg:gap-3 flex-shrink-0 group"
+                aria-label="DivulgaTudo Brasil - Página inicial"
               >
-                Feed
+                <motion.div
+                  className="w-10 h-10 lg:w-12 lg:h-12 rounded-xl bg-gradient-to-br from-primary-600 via-primary-700 to-secondary-600 flex items-center justify-center shadow-lg group-hover:shadow-xl group-hover:shadow-primary-500/25 transition-all duration-300"
+                  whileHover={{ scale: 1.05, rotate: 2 }}
+                  animate={{ boxShadow: ['0 10px 25px -5px rgba(37, 99, 235, 0.3)', '0 20px 25px -5px rgba(37, 99, 235, 0.4)', '0 10px 25px -5px rgba(37, 99, 235, 0.3)'] }}
+                  transition={{ duration: 3, repeat: Infinity }}
+                >
+                  <span className="text-white font-extrabold text-lg lg:text-xl tracking-tight">DBB</span>
+                </motion.div>
+                <span className="hidden lg:block font-extrabold text-xl lg:text-2xl text-neutral-950 dark:text-neutral-50 tracking-tight bg-gradient-to-r from-neutral-950 via-neutral-800 to-primary-700 dark:from-neutral-50 dark:via-neutral-200 dark:to-primary-400 bg-clip-text text-transparent">
+                  DivulgaTudo Brasil
+                </span>
               </Link>
-              <Link
-                to="/search"
-                className={`text-sm font-medium transition-colors ${
-                  location.pathname === '/search' ? 'text-primary-600 dark:text-primary-400' : 'text-gray-500 hover:text-gray-900 dark:text-gray-400 dark:hover:text-white'
-                }`}
-              >
-                Explorar
-              </Link>
-              <Link
-                to="/categorias"
-                className={`text-sm font-medium transition-colors ${
-                  location.pathname === '/categorias' ? 'text-primary-600 dark:text-primary-400' : 'text-gray-500 hover:text-gray-900 dark:text-gray-400 dark:hover:text-white'
-                }`}
-              >
-                Categorias
-              </Link>
+
+              {/* Desktop Navigation */}
+              <nav className="hidden lg:flex items-center gap-1 ml-2" aria-label="Navegação principal">
+                {NAV_ITEMS.map((item) => {
+                  const isActive = location.pathname === item.href || (item.href !== '/' && location.pathname.startsWith(item.href));
+                  return (
+                    <Link
+                      key={item.href}
+                      to={item.href}
+                      className={`
+                        relative flex items-center gap-2 px-3 py-2.5 rounded-xl text-sm font-medium transition-all duration-200
+                        ${isActive
+                          ? 'text-primary-600 dark:text-primary-400 bg-primary-50 dark:bg-primary-900/30'
+                          : 'text-neutral-600 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-neutral-100 hover:bg-neutral-100 dark:hover:bg-neutral-800'
+                        }
+                      `}
+                      aria-current={isActive ? 'page' : undefined}
+                    >
+                      {item.icon && <span className="flex-shrink-0" aria-hidden="true">{item.icon}</span>}
+                      <span>{item.label}</span>
+                      {item.badge && (
+                        <span className="ml-1 px-1.5 py-0.5 text-xs font-bold text-primary-600 dark:text-primary-400 bg-primary-100 dark:bg-primary-900/30 rounded-full">
+                          {item.badge}
+                        </span>
+                      )}
+                      {isActive && (
+                        <motion.span
+                          className="absolute bottom-0 left-1/2 -translate-x-1/2 w-1 h-1 bg-primary-500 rounded-full"
+                          initial={{ scale: 0 }}
+                          animate={{ scale: 1 }}
+                          exit={{ scale: 0 }}
+                        />
+                      )}
+                    </Link>
+                  );
+                })}
+              </nav>
             </div>
-          </div>
 
-          <div className="hidden lg:flex-1 max-w-md mx-8">
-            <form onSubmit={handleSearch} className="relative">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400" />
-              <input
-                type="search"
-                placeholder="Pesquisar publicações, usuários, tags..."
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                className="w-full pl-10 pr-4 py-2 bg-gray-100 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-full text-sm text-gray-900 dark:text-white placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-transparent transition-all"
-              />
-            </form>
-          </div>
-
-          <div className="flex items-center space-x-4">
-            <button
-              onClick={() => setIsDark(!isDark)}
-              className="p-2 rounded-full text-gray-500 hover:text-gray-900 dark:text-gray-400 dark:hover:text-white hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors"
-              aria-label="Alternar tema"
-            >
-              {isDark ? <Sun className="w-5 h-5" /> : <Moon className="w-5 h-5" />}
-            </button>
-
-            {user ? (
-              <>
-                <Link
-                  to="/divulgar"
-                  className="hidden sm:flex items-center space-x-2 px-4 py-2 bg-primary-600 text-white rounded-full text-sm font-medium hover:bg-primary-700 transition-colors"
-                >
-                  <Plus className="w-4 h-4" />
-                  <span>Divulgar</span>
-                </Link>
-
-                <button
-                  onClick={() => setIsProfileOpen(!isProfileOpen)}
-                  className="relative p-2 rounded-full text-gray-500 hover:text-gray-900 dark:text-gray-400 dark:hover:text-white hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors"
-                  aria-label="Notificações"
-                >
-                  <Bell className="w-5 h-5" />
-                  {notifications > 0 && (
-                    <span className="absolute -top-1 -right-1 w-5 h-5 bg-red-500 text-white text-xs font-medium rounded-full flex items-center justify-center">
-                      {notifications > 9 ? '9+' : notifications}
-                    </span>
-                  )}
-                </button>
-
-                <div className="relative">
+            {/* Center Section - Search (Desktop) */}
+            <div className="hidden lg:flex lg:flex-1 max-w-2xl mx-4">
+              <div
+                className={`
+                  relative w-full group
+                  ${searchFocused ? 'bg-white dark:bg-neutral-900 shadow-xl ring-2 ring-primary-500/50' : 'bg-neutral-100 dark:bg-neutral-800'}
+                  transition-all duration-300
+                  rounded-xl
+                `}
+              >
+                <Search
+                  className={`
+                    absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 transition-colors duration-200
+                    ${searchFocused ? 'text-primary-500' : 'text-neutral-400'}
+                  `}
+                  aria-hidden="true"
+                />
+                <form onSubmit={handleSearch} className="w-full">
+                  <input
+                    ref={searchInputRef}
+                    type="search"
+                    placeholder="Pesquisar publicações, usuários, tags, categorias..."
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    onFocus={() => setSearchFocused(true)}
+                    onBlur={() => setTimeout(() => setSearchFocused(false), 200)}
+                    className="w-full pl-12 pr-12 py-3 bg-transparent border-none outline-none text-neutral-950 dark:text-neutral-50 placeholder-neutral-500 text-sm lg:text-base"
+                    aria-label="Pesquisar no DivulgaTudo Brasil"
+                    autoComplete="off"
+                    spellCheck={false}
+                  />
+                </form>
+                {searchQuery && (
                   <button
-                    onClick={() => setIsProfileOpen(!isProfileOpen)}
-                    className="flex items-center space-x-2 p-1 rounded-full hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors"
+                    type="button"
+                    onClick={() => setSearchQuery('')}
+                    className="absolute right-4 top-1/2 -translate-y-1/2 p-1.5 rounded-lg text-neutral-400 hover:text-neutral-600 dark:hover:text-neutral-300 hover:bg-neutral-100 dark:hover:bg-neutral-800 transition-all duration-200"
+                    aria-label="Limpar busca"
                   >
-                    <div className="w-8 h-8 rounded-full bg-gradient-to-br from-primary-500 to-primary-700 flex items-center justify-center">
-                      <span className="text-white text-sm font-medium">
-                        {user.user_metadata?.username?.[0]?.toUpperCase() || user.email?.[0]?.toUpperCase() || 'U'}
-                      </span>
-                    </div>
+                    <X className="w-4 h-4" />
                   </button>
-
-                  {isProfileOpen && (
-                    <div className="absolute right-0 mt-2 w-56 bg-white dark:bg-gray-800 rounded-lg shadow-lg border border-gray-200 dark:border-gray-700 py-2 animate-slide-down z-50">
-                      <div className="px-4 py-2 border-b border-gray-200 dark:border-gray-700">
-                        <p className="text-sm font-medium text-gray-900 dark:text-white">{user.user_metadata?.username || user.email?.split('@')[0]}</p>
-                        <p className="text-xs text-gray-500 dark:text-gray-400">{user.email}</p>
-                      </div>
-                      <Link
-                        to="/perfil"
-                        className="flex items-center space-x-3 px-4 py-2 text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700"
-                        onClick={() => setIsProfileOpen(false)}
-                      >
-                        <User className="w-4 h-4" />
-                        <span>Meu Perfil</span>
-                      </Link>
-                      <Link
-                        to="/dashboard"
-                        className="flex items-center space-x-3 px-4 py-2 text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700"
-                        onClick={() => setIsProfileOpen(false)}
-                      >
-                        <Settings className="w-4 h-4" />
-                        <span>Dashboard</span>
-                      </Link>
-                      <hr className="my-2 border-gray-200 dark:border-gray-700" />
-                      <button
-                        onClick={async () => {
-                          await signOut();
-                          setIsProfileOpen(false);
-                        }}
-                        className="flex items-center space-x-3 px-4 py-2 text-sm text-red-600 dark:text-red-400 hover:bg-gray-100 dark:hover:bg-gray-700 w-full"
-                      >
-                        <LogOut className="w-4 h-4" />
-                        <span>Sair</span>
-                      </button>
-                    </div>
-                  )}
-                </div>
-              </>
-            ) : (
-              <div className="hidden sm:flex items-center space-x-3">
-                <Link
-                  to="/login"
-                  className="px-4 py-2 text-sm font-medium text-gray-700 dark:text-gray-300 hover:text-gray-900 dark:hover:text-white transition-colors"
-                >
-                  Entrar
-                </Link>
-                <Link
-                  to="/register"
-                  className="px-4 py-2 bg-primary-600 text-white rounded-full text-sm font-medium hover:bg-primary-700 transition-colors"
-                >
-                  Criar conta
-                </Link>
+                )}
+                <motion.div
+                  className="absolute bottom-0 left-0 right-0 h-0.5 bg-gradient-to-r from-primary-500 via-secondary-500 to-accent-500 rounded-b-xl"
+                  initial={{ scaleX: 0 }}
+                  animate={{ scaleX: searchFocused ? 1 : 0 }}
+                  transition={{ duration: 0.3, ease: [0.34, 1.56, 0.64, 1] }}
+                />
               </div>
-            )}
-
-            <div className="sm:hidden flex items-center space-x-2">
-              <Link
-                to="/divulgar"
-                className="flex items-center space-x-2 px-3 py-2 bg-primary-600 text-white rounded-full text-sm font-medium hover:bg-primary-700 transition-colors"
-              >
-                <Plus className="w-4 h-4" />
-                <span>Divulgar</span>
-              </Link>
             </div>
-          </div>
-        </div>
 
-        {isMenuOpen && (
-          <div className="md:hidden py-4 border-t border-gray-200 dark:border-gray-700 animate-slide-down">
-            <div className="flex flex-col space-y-2">
-              <Link to="/feed" className="px-4 py-2 text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800 rounded-md" onClick={() => setIsMenuOpen(false)}>
-                Feed
-              </Link>
-              <Link to="/search" className="px-4 py-2 text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800 rounded-md" onClick={() => setIsMenuOpen(false)}>
-                Explorar
-              </Link>
-              <Link to="/categorias" className="px-4 py-2 text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800 rounded-md" onClick={() => setIsMenuOpen(false)}>
-                Categorias
-              </Link>
-              {!user && (
+            {/* Right Section - Actions */}
+            <div className="flex items-center gap-2 lg:gap-3 flex-shrink-0">
+              {/* Theme Toggle */}
+              <button
+                onClick={() => setIsDark(!isDark)}
+                className={`
+                  relative p-2.5 rounded-xl transition-all duration-300
+                  ${isDark
+                    ? 'text-amber-500 hover:bg-amber-100 dark:hover:bg-amber-900/30'
+                    : 'text-neutral-500 hover:text-neutral-700 dark:hover:text-neutral-300 hover:bg-neutral-100 dark:hover:bg-neutral-800'
+                  }
+                `}
+                aria-label={isDark ? 'Alternar para modo claro' : 'Alternar para modo escuro'}
+                aria-pressed={isDark}
+              >
+                <motion.div
+                  initial={false}
+                  animate={{ rotate: isDark ? 180 : 0, scale: [1, 0.8, 1] }}
+                  transition={{ duration: 0.4, ease: [0.34, 1.56, 0.64, 1] }}
+                >
+                  {isDark ? <Sun className="w-5 h-5" /> : <Moon className="w-5 h-5" />}
+                </motion.div>
+                {/* Tooltip */}
+                <motion.span
+                  className="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 px-2 py-1 text-xs font-medium text-neutral-950 dark:text-neutral-50 bg-neutral-950 dark:bg-neutral-50 rounded opacity-0 pointer-events-none whitespace-nowrap"
+                  initial={{ opacity: 0, y: 4 }}
+                  animate={{ opacity: 0, y: 4 }}
+                >
+                  {isDark ? 'Modo claro' : 'Modo escuro'}
+                </motion.span>
+              </button>
+
+              {user ? (
                 <>
-                  <Link to="/login" className="px-4 py-2 text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800 rounded-md" onClick={() => setIsMenuOpen(false)}>
+                  {/* Create Post Button */}
+                  <Link
+                    to="/divulgar"
+                    className={`
+                      hidden sm:flex items-center gap-2 px-4 py-2.5 bg-gradient-to-r from-primary-600 to-primary-700 text-white rounded-xl
+                      text-sm font-semibold shadow-lg shadow-primary-500/30
+                      hover:from-primary-700 hover:to-primary-800 hover:shadow-xl hover:shadow-primary-500/40 hover:-translate-y-0.5
+                      active:translate-y-0 active:scale-[0.98]
+                      transition-all duration-200
+                      group
+                    `}
+                    aria-label="Criar nova publicação"
+                  >
+                    <Plus className="w-4 h-4 group-hover:rotate-90 transition-transform duration-200" aria-hidden="true" />
+                    <span>Divulgar</span>
+                    <motion.span
+                      className="hidden sm:inline-flex w-1.5 h-1.5 bg-accent-400 rounded-full"
+                      animate={{ scale: [1, 1.3, 1], opacity: [1, 0.5, 1] }}
+                      transition={{ duration: 2, repeat: Infinity }}
+                    />
+                  </Link>
+
+                  {/* Mobile Create Button */}
+                  <Link
+                    to="/divulgar"
+                    className="sm:hidden flex items-center gap-2 px-3 py-2 bg-gradient-to-r from-primary-600 to-primary-700 text-white rounded-xl text-sm font-semibold shadow-lg shadow-primary-500/30"
+                    aria-label="Criar nova publicação"
+                  >
+                    <Plus className="w-4 h-4" />
+                  </Link>
+
+                  {/* Notifications Button */}
+                  <div className="relative">
+                    <button
+                      onClick={() => setIsNotificationsOpen(!isNotificationsOpen)}
+                      className={`
+                        relative p-2.5 rounded-xl transition-all duration-200
+                        ${isNotificationsOpen
+                          ? 'bg-primary-50 dark:bg-primary-900/30 text-primary-600 dark:text-primary-400'
+                          : 'text-neutral-500 hover:text-neutral-700 dark:hover:text-neutral-300 hover:bg-neutral-100 dark:hover:bg-neutral-800'
+                        }
+                      `}
+                      aria-label={`Notificações${notifications > 0 ? `, ${notifications} nova${notifications > 1 ? 's' : ''}` : ''}`}
+                      aria-expanded={isNotificationsOpen}
+                      aria-controls="notifications-menu"
+                    >
+                      <Bell className="w-5 h-5" aria-hidden="true" />
+                      {notifications > 0 && (
+                        <motion.span
+                          className="absolute -top-1 -right-1 flex h-5 min-w-5 items-center justify-center px-1.5 bg-gradient-to-r from-red-500 to-red-600 text-white text-xs font-bold rounded-full shadow-lg shadow-red-500/40"
+                          initial={{ scale: 0 }}
+                          animate={{ scale: 1 }}
+                          exit={{ scale: 0 }}
+                          transition={{ type: 'spring', stiffness: 500, damping: 30 }}
+                        >
+                          {notifications > 99 ? '99+' : notifications}
+                        </motion.span>
+                      )}
+                    </button>
+
+                    {/* Notifications Dropdown */}
+                    <AnimatePresence>
+                      {isNotificationsOpen && (
+                        <motion.div
+                          ref={notificationsMenuRef}
+                          id="notifications-menu"
+                          className="absolute right-0 mt-3 w-80 bg-white dark:bg-neutral-900 rounded-2xl border border-neutral-200 dark:border-neutral-800 shadow-2xl py-2 overflow-hidden"
+                          initial={{ opacity: 0, y: -10, scale: 0.95 }}
+                          animate={{ opacity: 1, y: 0, scale: 1 }}
+                          exit={{ opacity: 0, y: -10, scale: 0.95 }}
+                          transition={{ duration: 0.2, ease: [0.34, 1.56, 0.64, 1] }}
+                          role="menu"
+                        >
+                          <div className="px-4 py-3 border-b border-neutral-200 dark:border-neutral-800">
+                            <h3 className="font-semibold text-neutral-950 dark:text-neutral-50 flex items-center gap-2">
+                              <Bell className="w-5 h-5 text-primary-600 dark:text-primary-400" />
+                              Notificações
+                              {notifications > 0 && (
+                                <span className="ml-auto px-2 py-0.5 text-xs font-bold text-primary-600 dark:text-primary-400 bg-primary-50 dark:bg-primary-900/30 rounded-full">
+                                  {notifications} nova{notifications > 1 ? 's' : ''}
+                                </span>
+                              )}
+                            </h3>
+                          </div>
+                          <div className="max-h-96 overflow-y-auto">
+                            <div className="py-2 text-center text-neutral-500 dark:text-neutral-400">
+                              <Bell className="w-10 h-10 mx-auto mb-2 opacity-50" />
+                              <p>Nenhuma notificação no momento</p>
+                            </div>
+                          </div>
+                          <div className="px-4 py-3 border-t border-neutral-200 dark:border-neutral-800">
+                            <Link
+                              to="/notifications"
+                              className="block text-center text-sm font-medium text-primary-600 dark:text-primary-400 hover:text-primary-700 dark:hover:text-primary-300 transition-colors"
+                              onClick={() => setIsNotificationsOpen(false)}
+                            >
+                              Ver todas as notificações
+                            </Link>
+                          </div>
+                        </motion.div>
+                      )}
+                    </AnimatePresence>
+                  </div>
+
+                  {/* Profile Menu */}
+                  <div className="relative">
+                    <button
+                      onClick={() => setIsProfileOpen(!isProfileOpen)}
+                      className={`
+                        flex items-center gap-2 p-1 rounded-xl transition-all duration-200
+                        ${isProfileOpen
+                          ? 'bg-primary-50 dark:bg-primary-900/30'
+                          : 'hover:bg-neutral-100 dark:hover:bg-neutral-800'
+                        }
+                      `}
+                      aria-label="Menu do usuário"
+                      aria-expanded={isProfileOpen}
+                      aria-controls="profile-menu"
+                    >
+                      <motion.div
+                        className="w-9 h-9 lg:w-10 lg:h-10 rounded-xl bg-gradient-to-br from-primary-500 via-primary-600 to-secondary-600 flex items-center justify-center shadow-lg ring-2 ring-white dark:ring-neutral-900"
+                        whileHover={{ scale: 1.05 }}
+                        whileTap={{ scale: 0.95 }}
+                      >
+                        <span className="text-white font-extrabold text-sm lg:text-base">
+                          {getInitials(user.user_metadata?.display_name || user.user_metadata?.username, user.email)}
+                        </span>
+                      </motion.div>
+                      <ChevronDown
+                        className={`
+                          hidden lg:block w-4 h-4 text-neutral-500 dark:text-neutral-400 transition-transform duration-200
+                          ${isProfileOpen ? 'rotate-180' : ''}
+                        `}
+                        aria-hidden="true"
+                      />
+                    </button>
+
+                    <AnimatePresence>
+                      {isProfileOpen && (
+                        <motion.div
+                          ref={profileMenuRef}
+                          id="profile-menu"
+                          className="absolute right-0 mt-3 w-56 lg:w-64 bg-white dark:bg-neutral-900 rounded-2xl border border-neutral-200 dark:border-neutral-800 shadow-2xl py-2 overflow-hidden"
+                          initial={{ opacity: 0, y: -10, scale: 0.95 }}
+                          animate={{ opacity: 1, y: 0, scale: 1 }}
+                          exit={{ opacity: 0, y: -10, scale: 0.95 }}
+                          transition={{ duration: 0.2, ease: [0.34, 1.56, 0.64, 1] }}
+                          role="menu"
+                        >
+                          {/* User Info Header */}
+                          <div className="px-4 py-4 border-b border-neutral-200 dark:border-neutral-800 bg-neutral-50 dark:bg-neutral-950/50">
+                            <div className="flex items-center gap-3">
+                              <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-primary-500 via-primary-600 to-secondary-600 flex items-center justify-center shadow-lg">
+                                <span className="text-white font-extrabold text-base">
+                                  {getInitials(user.user_metadata?.display_name || user.user_metadata?.username, user.email)}
+                                </span>
+                              </div>
+                              <div className="flex-1 min-w-0">
+                                <p className="font-semibold text-neutral-950 dark:text-neutral-50 truncate">
+                                  {user.user_metadata?.display_name || user.user_metadata?.username || 'Usuário'}
+                                </p>
+                                <p className="text-sm text-neutral-500 dark:text-neutral-400 truncate">
+                                  @{user.user_metadata?.username || user.email?.split('@')[0]}
+                                </p>
+                              </div>
+                              {user.user_metadata?.is_verified && (
+                                <svg className="w-5 h-5 text-primary-500 flex-shrink-0" fill="currentColor" viewBox="0 0 24 24" aria-label="Verificado">
+                                  <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 15l-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z" />
+                                </svg>
+                              )}
+                            </div>
+                          </div>
+
+                          {/* Menu Items */}
+                          <nav className="py-2" aria-label="Opções do usuário">
+                            {USER_MENU_ITEMS.map((item, index) => (
+                              <Link
+                                key={item.href}
+                                to={item.href}
+                                className={`
+                                  flex items-center gap-3 px-4 py-3 text-sm font-medium text-neutral-700 dark:text-neutral-300
+                                  hover:bg-neutral-100 dark:hover:bg-neutral-800 transition-colors duration-150
+                                  group
+                                `}
+                                onClick={() => setIsProfileOpen(false)}
+                              >
+                                <motion.span
+                                  className="flex-shrink-0 w-5 h-5 text-neutral-400 group-hover:text-primary-600 dark:group-hover:text-primary-400 transition-colors"
+                                  initial={{ opacity: 0, x: -10 }}
+                                  animate={{ opacity: 1, x: 0 }}
+                                  transition={{ delay: index * 0.05 }}
+                                >
+                                  <item.icon className="w-5 h-5" aria-hidden="true" />
+                                </motion.span>
+                                <span>{item.label}</span>
+                              </Link>
+                            ))}
+
+                            {/* Admin Link */}
+                            {session?.user?.user_metadata?.is_admin && (
+                              <Link
+                                to="/admin"
+                                className="flex items-center gap-3 px-4 py-3 text-sm font-medium text-purple-600 dark:text-purple-400 hover:bg-purple-50 dark:hover:bg-purple-900/30 transition-colors group"
+                                onClick={() => setIsProfileOpen(false)}
+                              >
+                                <motion.span
+                                  className="flex-shrink-0 w-5 h-5 text-purple-400 group-hover:text-purple-600 dark:group-hover:text-purple-300 transition-colors"
+                                >
+                                  <Shield className="w-5 h-5" aria-hidden="true" />
+                                </motion.span>
+                                <span>Painel Admin</span>
+                              </Link>
+                            )}
+
+                            <hr className="my-2 border-neutral-200 dark:border-neutral-800" />
+
+                            <button
+                              onClick={handleSignOut}
+                              className="w-full flex items-center gap-3 px-4 py-3 text-sm font-medium text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/30 transition-colors group"
+                            >
+                              <motion.span
+                                className="flex-shrink-0 w-5 h-5 group-hover:rotate-90 transition-transform"
+                              >
+                                <LogOut className="w-5 h-5" aria-hidden="true" />
+                              </motion.span>
+                              <span>Sair</span>
+                            </button>
+                          </nav>
+                        </motion.div>
+                      )}
+                    </AnimatePresence>
+                  </div>
+                </>
+              ) : (
+                <div className="hidden sm:flex items-center gap-2">
+                  <Link
+                    to="/login"
+                    className="px-4 py-2.5 text-sm font-semibold text-neutral-700 dark:text-neutral-300 hover:text-neutral-900 dark:hover:text-neutral-100 hover:bg-neutral-100 dark:hover:bg-neutral-800 rounded-xl transition-all duration-200"
+                  >
                     Entrar
                   </Link>
-                  <Link to="/register" className="px-4 py-2 bg-primary-600 text-white rounded-md text-center" onClick={() => setIsMenuOpen(false)}>
+                  <Link
+                    to="/register"
+                    className="px-5 py-2.5 bg-gradient-to-r from-primary-600 to-primary-700 text-white rounded-xl text-sm font-semibold shadow-lg shadow-primary-500/30 hover:from-primary-700 hover:to-primary-800 hover:shadow-xl hover:shadow-primary-500/40 hover:-translate-y-0.5 active:translate-y-0 active:scale-[0.98] transition-all duration-200"
+                  >
                     Criar conta
                   </Link>
-                </>
-              )}
-              {user && (
-                <Link to="/divulgar" className="px-4 py-2 bg-primary-600 text-white rounded-md text-center" onClick={() => setIsMenuOpen(false)}>
-                  Divulgar gratuitamente
-                </Link>
+                </div>
               )}
             </div>
           </div>
-        )}
-      </div>
-    </header>
+
+          {/* Mobile Menu */}
+          <AnimatePresence>
+            {isMenuOpen && (
+              <motion.div
+                id="mobile-menu"
+                className="lg:hidden py-4 border-t border-neutral-200 dark:border-neutral-800"
+                initial={{ opacity: 0, height: 0 }}
+                animate={{ opacity: 1, height: 'auto' }}
+                exit={{ opacity: 0, height: 0 }}
+                transition={{ duration: 0.3, ease: [0.34, 1.56, 0.64, 1] }}
+              >
+                <nav className="flex flex-col gap-1 pt-2" aria-label="Menu mobile">
+                  {NAV_ITEMS.map((item) => (
+                    <Link
+                      key={item.href}
+                      to={item.href}
+                      className={`
+                        flex items-center gap-3 px-4 py-3 rounded-xl text-base font-medium transition-all duration-200
+                        ${location.pathname === item.href
+                          ? 'bg-primary-50 dark:bg-primary-900/30 text-primary-600 dark:text-primary-400'
+                          : 'text-neutral-600 dark:text-neutral-400 hover:bg-neutral-100 dark:hover:bg-neutral-800 hover:text-neutral-900 dark:hover:text-neutral-100'
+                        }
+                      `}
+                      onClick={() => setIsMenuOpen(false)}
+                      aria-current={location.pathname === item.href ? 'page' : undefined}
+                    >
+                      {item.icon && <span className="w-5 h-5 flex-shrink-0" aria-hidden="true">{item.icon}</span>}
+                      <span>{item.label}</span>
+                    </Link>
+                  ))}
+                  {!user && (
+                    <>
+                      <Link
+                        to="/login"
+                        className="px-4 py-3 text-neutral-600 dark:text-neutral-400 hover:bg-neutral-100 dark:hover:bg-neutral-800 rounded-xl transition-colors"
+                        onClick={() => setIsMenuOpen(false)}
+                      >
+                        Entrar
+                      </Link>
+                      <Link
+                        to="/register"
+                        className="px-4 py-3 bg-gradient-to-r from-primary-600 to-primary-700 text-white rounded-xl text-center font-semibold shadow-lg shadow-primary-500/30"
+                        onClick={() => setIsMenuOpen(false)}
+                      >
+                        Criar conta
+                      </Link>
+                    </>
+                  )}
+                  {user && (
+                    <Link
+                      to="/divulgar"
+                      className="px-4 py-3 bg-gradient-to-r from-primary-600 to-primary-700 text-white rounded-xl text-center font-semibold shadow-lg shadow-primary-500/30"
+                      onClick={() => setIsMenuOpen(false)}
+                    >
+                      Divulgar gratuitamente
+                    </Link>
+                  )}
+                </nav>
+              </motion.div>
+            )}
+          </AnimatePresence>
+        </div>
+      </header>
+    </>
   );
 }
+
+export default Header;
