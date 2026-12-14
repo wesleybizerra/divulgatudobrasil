@@ -1030,11 +1030,16 @@ export const adminService = {
   },
 
   async moderateComment(commentId: string, status: 'approved' | 'rejected' | 'flagged', notes?: string): Promise<ApiResponse<void>> {
-    const { error } = await supabase.rpc('admin_moderate_comment', {
-      p_comment_id: commentId,
-      p_moderation_status: status,
-      p_moderation_notes: notes || null,
-    });
+    const updateData: Record<string, any> = {
+      moderation_status: status,
+    };
+    if (notes !== undefined) updateData.moderation_notes = notes;
+    if (status === 'rejected') updateData.is_deleted = true;
+
+    const { error } = await supabase
+      .from('comments')
+      .update(updateData)
+      .eq('id', commentId);
     return { data: null, error: error ? { message: error.message, code: error.code, details: error } : null };
   },
 
@@ -1062,25 +1067,30 @@ export const adminService = {
     }
   },
 
-  // Category management via RPC
+  // Category management - using direct updates (RLS allows admins to manage)
   async createCategory(category: {
     name: string;
     slug: string;
     description?: string;
     parent_id?: string;
     sort_order?: number;
-    is_featured?: boolean;
+    icon?: string;
+    color?: string;
   }): Promise<ApiResponse<void>> {
-    const { error } = await supabase.rpc('admin_manage_category', {
-      p_action: 'create',
-      p_name: category.name,
-      p_slug: category.slug,
-      p_description: category.description || null,
-      p_parent_id: category.parent_id || null,
-      p_sort_order: category.sort_order || 0,
-      p_is_active: true,
-      p_is_featured: category.is_featured || false,
-    });
+    const { error } = await supabase
+      .from('categories')
+      .insert({
+        name: category.name,
+        slug: category.slug,
+        description: category.description || null,
+        parent_id: category.parent_id || null,
+        sort_order: category.sort_order || 0,
+        is_active: true,
+        icon: category.icon || 'layout-grid',
+        color: category.color || '#8B5CF6',
+      })
+      .select()
+      .single();
     return { data: null, error: error ? { message: error.message, code: error.code, details: error } : null };
   },
 
@@ -1091,43 +1101,50 @@ export const adminService = {
     parent_id?: string;
     sort_order?: number;
     is_active?: boolean;
-    is_featured?: boolean;
+    icon?: string;
+    color?: string;
   }): Promise<ApiResponse<void>> {
-    const { error } = await supabase.rpc('admin_manage_category', {
-      p_action: 'update',
-      p_category_id: categoryId,
-      p_name: updates.name || null,
-      p_slug: updates.slug || null,
-      p_description: updates.description || null,
-      p_parent_id: updates.parent_id || null,
-      p_sort_order: updates.sort_order !== undefined ? updates.sort_order : null,
-      p_is_active: updates.is_active !== undefined ? updates.is_active : null,
-      p_is_featured: updates.is_featured !== undefined ? updates.is_featured : null,
-    });
+    const updateData: Record<string, any> = {};
+    if (updates.name !== undefined) updateData.name = updates.name;
+    if (updates.slug !== undefined) updateData.slug = updates.slug;
+    if (updates.description !== undefined) updateData.description = updates.description;
+    if (updates.parent_id !== undefined) updateData.parent_id = updates.parent_id;
+    if (updates.sort_order !== undefined) updateData.sort_order = updates.sort_order;
+    if (updates.is_active !== undefined) updateData.is_active = updates.is_active;
+    if (updates.icon !== undefined) updateData.icon = updates.icon;
+    if (updates.color !== undefined) updateData.color = updates.color;
+
+    const { error } = await supabase
+      .from('categories')
+      .update(updateData)
+      .eq('id', categoryId);
     return { data: null, error: error ? { message: error.message, code: error.code, details: error } : null };
   },
 
   async deleteCategory(categoryId: string): Promise<ApiResponse<void>> {
-    const { error } = await supabase.rpc('admin_manage_category', {
-      p_action: 'delete',
-      p_category_id: categoryId,
-    });
+    const { error } = await supabase
+      .from('categories')
+      .delete()
+      .eq('id', categoryId);
     return { data: null, error: error ? { message: error.message, code: error.code, details: error } : null };
   },
 
-  // Tag management via RPC
+  // Tag management - using direct updates (RLS allows admins to manage)
   async createTag(tag: {
     name: string;
     slug: string;
     description?: string;
   }): Promise<ApiResponse<void>> {
-    const { error } = await supabase.rpc('admin_manage_tag', {
-      p_action: 'create',
-      p_name: tag.name,
-      p_slug: tag.slug,
-      p_description: tag.description || null,
-      p_is_active: true,
-    });
+    const { error } = await supabase
+      .from('tags')
+      .insert({
+        name: tag.name,
+        slug: tag.slug,
+        description: tag.description || null,
+        is_active: true,
+      })
+      .select()
+      .single();
     return { data: null, error: error ? { message: error.message, code: error.code, details: error } : null };
   },
 
@@ -1137,22 +1154,24 @@ export const adminService = {
     description?: string;
     is_active?: boolean;
   }): Promise<ApiResponse<void>> {
-    const { error } = await supabase.rpc('admin_manage_tag', {
-      p_action: 'update',
-      p_tag_id: tagId,
-      p_name: updates.name || null,
-      p_slug: updates.slug || null,
-      p_description: updates.description || null,
-      p_is_active: updates.is_active !== undefined ? updates.is_active : null,
-    });
+    const updateData: Record<string, any> = {};
+    if (updates.name !== undefined) updateData.name = updates.name;
+    if (updates.slug !== undefined) updateData.slug = updates.slug;
+    if (updates.description !== undefined) updateData.description = updates.description;
+    if (updates.is_active !== undefined) updateData.is_active = updates.is_active;
+
+    const { error } = await supabase
+      .from('tags')
+      .update(updateData)
+      .eq('id', tagId);
     return { data: null, error: error ? { message: error.message, code: error.code, details: error } : null };
   },
 
   async deleteTag(tagId: string): Promise<ApiResponse<void>> {
-    const { error } = await supabase.rpc('admin_manage_tag', {
-      p_action: 'delete',
-      p_tag_id: tagId,
-    });
+    const { error } = await supabase
+      .from('tags')
+      .delete()
+      .eq('id', tagId);
     return { data: null, error: error ? { message: error.message, code: error.code, details: error } : null };
   },
 

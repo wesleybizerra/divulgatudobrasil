@@ -23,6 +23,7 @@ import {
   Search,
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
+import styles from './AdminLayout.module.css';
 
 interface AdminNavItem {
   label: string;
@@ -40,14 +41,28 @@ const adminNavItems: AdminNavItem[] = [
   { label: 'Configurações', path: '/admin/settings', icon: <Settings className="w-5 h-5" /> },
 ];
 
+interface AdminProfile {
+  full_name: string | null;
+  username: string | null;
+  avatar_url: string | null;
+  is_admin: boolean;
+}
+
+interface AdminStats {
+  totalUsers: number;
+  totalPosts: number;
+  pendingReports: number;
+  totalCategories: number;
+}
+
 export function AdminLayout() {
   const { supabase, user, signOut } = useSupabase();
   const location = useLocation();
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [darkMode, setDarkMode] = useState(false);
-  const [adminProfile, setAdminProfile] = useState<{ full_name: string | null; username: string | null; avatar_url: string | null; is_admin: boolean } | null>(null);
-  const [stats, setStats] = useState({
+  const [adminProfile, setAdminProfile] = useState<AdminProfile | null>(null);
+  const [stats, setStats] = useState<AdminStats>({
     totalUsers: 0,
     totalPosts: 0,
     pendingReports: 0,
@@ -64,7 +79,7 @@ export function AdminLayout() {
         // Load admin profile
         const { data: profile } = await supabase
           .from('profiles')
-          .select('full_name, username, avatar_url, is_admin, admin_autorizado')
+          .select('full_name, username, avatar_url, is_admin')
           .eq('id', user.id)
           .single();
 
@@ -73,7 +88,7 @@ export function AdminLayout() {
             full_name: profile.full_name,
             username: profile.username,
             avatar_url: profile.avatar_url,
-            is_admin: profile.is_admin && profile.admin_autorizado,
+            is_admin: profile.is_admin,
           });
         }
 
@@ -140,8 +155,14 @@ export function AdminLayout() {
     badge: item.path === '/admin/reports' ? stats.pendingReports : undefined,
   }));
 
+  const getActiveNavItem = () => {
+    return navItemsWithBadge.find(
+      item => location.pathname === item.path || (item.path !== '/admin' && location.pathname.startsWith(item.path))
+    );
+  };
+
   return (
-    <div className={`min-h-screen bg-gray-50 dark:bg-gray-950 transition-colors duration-200 ${darkMode ? 'dark' : ''}`}>
+    <div className={`${styles['admin-layout']} ${darkMode ? 'dark' : ''}`}>
       {/* Mobile sidebar overlay */}
       <AnimatePresence>
         {sidebarOpen && (
@@ -149,26 +170,22 @@ export function AdminLayout() {
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            className="fixed inset-0 z-40 bg-black/50 lg:hidden"
+            className={`${styles['admin-sidebar-overlay']} lg:hidden`}
             onClick={() => setSidebarOpen(false)}
             aria-hidden="true"
-          />
+          >
+            <div className={styles['admin-sidebar-overlay-clickable']} />
+          </motion.div>
         )}
       </AnimatePresence>
 
       {/* Sidebar */}
       <aside
-        className={`
-          fixed lg:static inset-y-0 left-0 z-50 bg-white dark:bg-gray-900 border-r border-gray-200 dark:border-gray-800
-          transition-all duration-300 ease-in-out
-          ${sidebarCollapsed ? 'w-20' : 'w-72'}
-          ${!sidebarOpen && 'lg:hidden -translate-x-full'
-          }
-        `}
+        className={`${styles['admin-sidebar']} ${sidebarCollapsed ? styles['admin-sidebar-collapsed'] : ''} ${sidebarOpen ? styles['admin-sidebar-open'] : ''}`}
         aria-label="Admin navigation"
       >
         {/* Logo / Brand */}
-        <div className="flex items-center justify-between h-16 px-4 border-b border-gray-200 dark:border-gray-800">
+        <div className={styles['sidebar-logo']}>
           {!sidebarCollapsed && (
             <motion.div
               initial={{ opacity: 0, x: -20 }}
@@ -178,7 +195,7 @@ export function AdminLayout() {
               <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-primary-600 to-primary-800 flex items-center justify-center">
                 <Shield className="w-5 h-5 text-white" />
               </div>
-              <span className="font-bold text-lg text-gray-900 dark:text-white">Admin</span>
+              <span className={styles['sidebar-logo-text']}>Admin</span>
             </motion.div>
           )}
           <button
@@ -192,7 +209,7 @@ export function AdminLayout() {
         </div>
 
         {/* Navigation */}
-        <nav className="flex-1 overflow-y-auto p-4 space-y-1" role="navigation" aria-label="Main admin navigation">
+        <nav className={styles['admin-nav']} role="navigation" aria-label="Main admin navigation">
           <div className="flex items-center gap-2 px-3 py-2 text-xs font-semibold text-gray-400 dark:text-gray-500 uppercase tracking-wider">
             {!sidebarCollapsed && <span>Menu Principal</span>}
           </div>
@@ -204,7 +221,7 @@ export function AdminLayout() {
                 to={item.path}
                 onClick={() => setSidebarOpen(false)}
                 className={({ isActive: active }) => `
-                    flex items-center gap-3 px-3 py-3 rounded-xl transition-all duration-200
+                  flex items-center gap-3 px-3 py-3 rounded-xl transition-all duration-200
                   ${active
                     ? 'bg-primary-50 dark:bg-primary-900/30 text-primary-700 dark:text-primary-300 shadow-sm'
                     : 'text-gray-600 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800 hover:text-gray-900 dark:hover:text-white'
@@ -335,7 +352,7 @@ export function AdminLayout() {
               </button>
               {!sidebarCollapsed && (
                 <h1 className="text-xl font-bold text-gray-900 dark:text-white truncate">
-                  {navItemsWithBadge.find(item => location.pathname === item.path || (item.path !== '/admin' && location.pathname.startsWith(item.path)))?.label || 'Admin'}
+                  {getActiveNavItem()?.label || 'Admin'}
                 </h1>
               )}
             </div>

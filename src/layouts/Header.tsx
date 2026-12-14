@@ -1,3 +1,4 @@
+import { supabase } from '../services/supabase';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useState, useEffect, useRef, useCallback } from 'react';
 import {
@@ -37,11 +38,11 @@ const NAV_ITEMS: NavItem[] = [
 const USER_MENU_ITEMS = [
   { label: 'Meu Perfil', href: '/perfil', icon: User },
   { label: 'Dashboard', href: '/dashboard', icon: LayoutDashboard },
-  { label: 'Configurações', href: '/settings', icon: Settings },
+  { label: 'Configurações', href: '/configuracoes', icon: Settings },
 ];
 
 export function Header() {
-  const { user, signOut, session } = useSupabase();
+  const { user, signOut } = useSupabase();
   const location = useLocation();
   const navigate = useNavigate();
 
@@ -66,6 +67,31 @@ export function Header() {
     setIsDark(shouldBeDark);
     document.documentElement.classList.toggle('dark', shouldBeDark);
   }, []);
+
+  // Admin check via RPC
+  const [isAdmin, setIsAdmin] = useState(false);
+  useEffect(() => {
+    const checkAdmin = async () => {
+      if (!user) {
+        setIsAdmin(false);
+        return;
+      }
+
+      try {
+        const { data, error } = await supabase.rpc('is_admin', { user_id: user.id });
+        if (error) {
+          console.error('is_admin RPC error:', error);
+          setIsAdmin(false);
+        } else {
+          setIsAdmin(!!data);
+        }
+      } catch (err) {
+        console.error('Admin check failed:', err);
+        setIsAdmin(false);
+      }
+    };
+    checkAdmin();
+  }, [user]);
 
   useEffect(() => {
     document.documentElement.classList.toggle('dark', isDark);
@@ -511,7 +537,7 @@ export function Header() {
                             ))}
 
                             {/* Admin Link */}
-                            {session?.user?.user_metadata?.is_admin && (
+                            {user && isAdmin && (
                               <Link
                                 to="/admin"
                                 className="flex items-center gap-3 px-4 py-3 text-sm font-medium text-purple-600 dark:text-purple-400 hover:bg-purple-50 dark:hover:bg-purple-900/30 transition-colors group"

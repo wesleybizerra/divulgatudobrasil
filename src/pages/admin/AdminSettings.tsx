@@ -4,16 +4,71 @@ import { motion } from 'framer-motion';
 import { Shield, Settings, Globe, Palette, Bell, Users, Lock, Database, Mail, Save, RefreshCw, ChevronRight, EyeOff } from 'lucide-react';
 import { useToast } from '../../components/ui/Toaster';
 
+// Database record type (matches site_settings table)
 interface SiteSetting {
   id: string;
   key: string;
   value: any;
   description: string | null;
-  category: string;
   is_public: boolean;
   created_at: string;
   updated_at: string;
 }
+
+// Enriched view type for frontend (includes category for UI grouping)
+interface SiteSettingView extends SiteSetting {
+  category: string;
+}
+
+// Default settings type (for initial defaults with category)
+type SiteSettingDefault = Omit<SiteSettingView, 'id' | 'created_at' | 'updated_at'>;
+
+// Category mapping based on key prefix - no database column needed
+const settingCategoryMap: Record<string, string> = {
+  site_name: 'general',
+  site_slogan: 'general',
+  site_description: 'general',
+  site_url: 'general',
+  default_language: 'general',
+  timezone: 'general',
+  maintenance_mode: 'general',
+  primary_color: 'appearance',
+  secondary_color: 'appearance',
+  accent_color: 'appearance',
+  dark_mode_default: 'appearance',
+  logo_url: 'appearance',
+  favicon_url: 'appearance',
+  email_notifications: 'notifications',
+  push_notifications: 'notifications',
+  new_post_notification: 'notifications',
+  new_follower_notification: 'notifications',
+  new_comment_notification: 'notifications',
+  max_login_attempts: 'security',
+  session_timeout: 'security',
+  password_min_length: 'security',
+  require_2fa: 'security',
+  allowed_domains: 'security',
+  posts_per_page: 'database',
+  comments_per_page: 'database',
+  max_file_size_mb: 'database',
+  allowed_file_types: 'database',
+  smtp_host: 'email',
+  smtp_port: 'email',
+  smtp_user: 'email',
+  smtp_password: 'email',
+  email_from_name: 'email',
+  email_from_address: 'email',
+  enable_sharing: 'social',
+  twitter_handle: 'social',
+  instagram_handle: 'social',
+  facebook_page: 'social',
+  youtube_channel: 'social',
+  linkedin_page: 'social',
+  auto_moderate_posts: 'moderation',
+  profanity_filter: 'moderation',
+  max_reports_before_ban: 'moderation',
+  require_email_verification: 'moderation',
+};
 
 const settingCategories = [
   { key: 'general', label: 'Geral', icon: Globe, color: 'from-primary-500 to-secondary-500' },
@@ -26,7 +81,7 @@ const settingCategories = [
   { key: 'moderation', label: 'Moderação', icon: Shield, color: 'from-indigo-500 to-blue-500' },
 ] as const;
 
-const defaultSettings: Omit<SiteSetting, 'id' | 'created_at' | 'updated_at'>[] = [
+const defaultSettings: SiteSettingDefault[] = [
   // General
   { key: 'site_name', value: 'Divulga Tudo Brasil', description: 'Nome do site exibido no header e SEO', category: 'general', is_public: true },
   { key: 'site_description', value: 'A maior plataforma de divulgação do Brasil', description: 'Descrição para SEO e meta tags', category: 'general', is_public: true },
@@ -79,8 +134,16 @@ const defaultSettings: Omit<SiteSetting, 'id' | 'created_at' | 'updated_at'>[] =
   { key: 'require_email_verification', value: true, description: 'Exigir verificação de e-mail', category: 'moderation', is_public: false },
 ];
 
+// Centralized function to enrich database records with category
+function enrichWithCategory(settings: SiteSetting[]): SiteSettingView[] {
+  return settings.map(s => ({
+    ...s,
+    category: settingCategoryMap[s.key] || 'general',
+  }));
+}
+
 function SettingCard({ setting, onEdit, isEditing, editValue, onEditValueChange, onSave, onCancel }: {
-  setting: SiteSetting;
+  setting: SiteSetting & { category: string };
   onEdit: () => void;
   isEditing: boolean;
   editValue: any;
@@ -238,7 +301,7 @@ function SettingCard({ setting, onEdit, isEditing, editValue, onEditValueChange,
 export default function AdminSettings() {
   const { supabase } = useSupabase();
   const { toast } = useToast();
-  const [settings, setSettings] = useState<SiteSetting[]>([]);
+  const [settings, setSettings] = useState<SiteSettingView[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [activeCategory, setActiveCategory] = useState<string>('general');
   const [editingKey, setEditingKey] = useState<string | null>(null);
@@ -251,7 +314,6 @@ export default function AdminSettings() {
         const { data, error } = await supabase
           .from('site_settings')
           .select('*')
-          .order('category', { ascending: true })
           .order('key', { ascending: true });
 
         if (error) throw error;
@@ -270,7 +332,10 @@ export default function AdminSettings() {
             })),
         ];
 
-        setSettings(merged);
+        // Add category to each setting based on key mapping
+        const settingsWithCategory = enrichWithCategory(merged);
+
+        setSettings(settingsWithCategory);
       } catch (error) {
         console.error('Error loading settings:', error);
         toast({ type: 'error', title: 'Erro ao carregar configurações' });
@@ -283,7 +348,7 @@ export default function AdminSettings() {
 
   const filteredSettings = settings.filter(s => s.category === activeCategory);
 
-  const handleEdit = (setting: SiteSetting) => {
+  const handleEdit = (setting: SiteSettingView) => {
     setEditingKey(setting.key);
     setEditValue(typeof setting.value === 'object' ? JSON.parse(JSON.stringify(setting.value)) : setting.value);
   };
@@ -292,7 +357,7 @@ export default function AdminSettings() {
     if (!editingKey) return;
 
     try {
-      const valueToSave = typeof editValue === 'object' ? JSON.stringify(editValue) : JSON.stringify(editValue);
+      const valueToSave = editValue;
 
       const { error } = await supabase
         .from('site_settings')
@@ -325,11 +390,14 @@ export default function AdminSettings() {
       const { data, error } = await supabase
         .from('site_settings')
         .select('*')
-        .order('category', { ascending: true })
         .order('key', { ascending: true });
 
       if (error) throw error;
-      setSettings(data || []);
+
+      // Add category to each setting based on key mapping
+      const settingsWithCategory = enrichWithCategory(data || []);
+
+      setSettings(settingsWithCategory);
       toast({ type: 'success', title: 'Configurações atualizadas' });
     } catch (error) {
       console.error('Error refreshing settings:', error);

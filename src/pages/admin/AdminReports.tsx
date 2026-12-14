@@ -1,39 +1,15 @@
-import { X, Eye, Flag, AlertTriangle, CheckCircle2, Search, Clock } from 'lucide-react';
-import { useState, useEffect } from 'react';
+import { X, Eye, Flag, AlertTriangle, CheckCircle2, Search, Clock, MessageSquare, Video } from 'lucide-react';
+import { useState, useEffect, useCallback } from 'react';
 import { useSupabase } from '../../contexts/SupabaseContext';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useToast } from '../../components/ui/Toaster';
-import { adminService } from '../../services/supabase';
+import type { Report, Profile, Post, Comment } from '../../types';
 
-interface AdminReport {
-  id: string;
-  reporter_id: string;
-  reported_user_id: string | null;
-  reported_post_id: string | null;
-  reason: string;
-  details: string | null;
-  status: 'pending' | 'reviewing' | 'resolved' | 'dismissed';
-  created_at: string;
-  resolved_at: string | null;
-  reporter: {
-    id: string;
-    full_name: string | null;
-    username: string | null;
-    avatar_url: string | null;
-  };
-  reported_user?: {
-    id: string;
-    full_name: string | null;
-    username: string | null;
-    avatar_url: string | null;
-  };
-  reported_post?: {
-    id: string;
-    title: string;
-    content: string;
-    media_type: string;
-    media_url: string;
-  };
+interface AdminReport extends Report {
+  reporter: Profile;
+  reportedUser?: Profile;
+  reportedPost?: Post;
+  reportedComment?: Comment;
 }
 
 function formatDate(date: string | null) {
@@ -45,6 +21,23 @@ function formatDate(date: string | null) {
     hour: '2-digit',
     minute: '2-digit',
   });
+}
+
+function getReasonLabel(reason: string) {
+  const reasons: Record<string, string> = {
+    spam: 'Spam',
+    inappropriate: 'Inapropriado',
+    harassment: 'Assédio',
+    hate_speech: 'Discurso de ódio',
+    violence: 'Violência',
+    illegal: 'Atividade ilegal',
+    copyright: 'Direitos autorais',
+    misinformation: 'Desinformação',
+    impersonation: 'Impersonação',
+    scam: 'Golpe',
+    other: 'Outro',
+  };
+  return reasons[reason] || reason;
 }
 
 function ReportCard({ report, index, onView, onResolve, onDismiss }: {
@@ -69,19 +62,61 @@ function ReportCard({ report, index, onView, onResolve, onDismiss }: {
 
   const statusConfig = getStatusConfig();
 
-  const getReasonLabel = () => {
-    const reasons: Record<string, string> = {
-      spam: 'Spam',
-      harassment: 'Assédio',
-      hate_speech: 'Discurso de ódio',
-      violence: 'Violência',
-      sexual_content: 'Conteúdo sexual',
-      illegal: 'Atividade ilegal',
-      copyright: 'Direitos autorais',
-      misinformation: 'Desinformação',
-      other: 'Outro',
-    };
-    return reasons[report.reason] || report.reason;
+  const getReportedContentPreview = () => {
+    if (report.reported_type === 'post' && report.reportedPost) {
+      return (
+        <div className="flex items-start gap-3">
+          {report.reportedPost.featured_image_url && (
+            <div className="w-16 h-16 rounded-lg overflow-hidden flex-shrink-0 bg-neutral-200 dark:bg-neutral-700">
+              <img src={report.reportedPost.featured_image_url} alt="" className="w-full h-full object-cover" />
+            </div>
+          )}
+          {report.reportedPost.video_url && !report.reportedPost.featured_image_url && (
+            <div className="w-16 h-16 rounded-lg overflow-hidden flex-shrink-0 bg-neutral-200 dark:bg-neutral-700 flex items-center justify-center">
+              <Video className="w-6 h-6 text-neutral-400" aria-hidden="true" />
+            </div>
+          )}
+          <div className="flex-1 min-w-0">
+            <p className="font-medium text-neutral-950 dark:text-neutral-50 truncate">{report.reportedPost.title}</p>
+            <p className="text-sm text-neutral-600 dark:text-neutral-400 truncate line-clamp-2 mt-1">{report.reportedPost.content || 'Sem descrição'}</p>
+          </div>
+        </div>
+      );
+    }
+    if (report.reported_type === 'comment' && report.reportedComment) {
+      return (
+        <div className="flex items-center gap-3">
+          <div className="w-10 h-10 rounded-full bg-gradient-to-br from-primary-500 to-secondary-500 flex items-center justify-center flex-shrink-0">
+            <MessageSquare className="w-5 h-5 text-white" aria-hidden="true" />
+          </div>
+          <div className="flex-1 min-w-0">
+            <p className="font-medium text-neutral-950 dark:text-neutral-50 truncate">Comentário</p>
+            <p className="text-sm text-neutral-600 dark:text-neutral-400 truncate line-clamp-2 mt-1">{report.reportedComment.content}</p>
+          </div>
+        </div>
+      );
+    }
+    if (report.reported_type === 'profile' && report.reportedUser) {
+      return (
+        <div className="flex items-center gap-3">
+          <div className="w-10 h-10 rounded-full bg-gradient-to-br from-primary-500 to-secondary-500 flex items-center justify-center flex-shrink-0">
+            <span className="text-white font-semibold">
+              {report.reportedUser.display_name?.[0] || report.reportedUser.username?.[0] || 'U'}
+            </span>
+          </div>
+          <div>
+            <p className="font-medium text-neutral-950 dark:text-neutral-50">@{report.reportedUser.username}</p>
+            <p className="text-sm text-neutral-600 dark:text-neutral-400">{report.reportedUser.display_name || ''}</p>
+          </div>
+        </div>
+      );
+    }
+    return (
+      <div className="flex items-center gap-3 text-neutral-500 dark:text-neutral-400">
+        <AlertTriangle className="w-5 h-5" aria-hidden="true" />
+        <span>Conteúdo não disponível</span>
+      </div>
+    );
   };
 
   return (
@@ -99,22 +134,27 @@ function ReportCard({ report, index, onView, onResolve, onDismiss }: {
         <div className="flex-1 min-w-0">
           <div className="flex items-center gap-2 flex-wrap mb-2">
             <span className="font-semibold text-neutral-950 dark:text-neutral-50 truncate">
-              {'@' + (report.reporter.username || report.reporter.full_name || 'Anônimo')}
+              {'@' + (report.reporter.username || report.reporter.display_name || 'Anônimo')}
             </span>
             <span className="text-sm text-neutral-500 dark:text-neutral-400">denunciou</span>
-            {report.reported_user && (
+            {report.reported_type === 'profile' && report.reportedUser && (
               <>
                 <span className="font-medium text-primary-600 dark:text-primary-400 truncate max-w-xs">
-                  {'@' + (report.reported_user.username || report.reported_user.full_name)}
+                  {'@' + (report.reportedUser.username || report.reportedUser.display_name)}
                 </span>
               </>
             )}
-            {report.reported_post && (
+            {report.reported_type === 'post' && report.reportedPost && (
               <>
                 <span className="text-sm text-neutral-500 dark:text-neutral-400">o post</span>
                 <span className="font-medium text-secondary-600 dark:text-secondary-400 truncate max-w-xs">
-                  "{report.reported_post.title?.slice(0, 30)}..."
+                  "{report.reportedPost.title?.slice(0, 30)}..."
                 </span>
+              </>
+            )}
+            {report.reported_type === 'comment' && (
+              <>
+                <span className="text-sm text-neutral-500 dark:text-neutral-400">o comentário</span>
               </>
             )}
           </div>
@@ -146,51 +186,20 @@ function ReportCard({ report, index, onView, onResolve, onDismiss }: {
         <div className="flex items-center gap-2 mb-2">
           <AlertTriangle className="w-4 h-4 text-amber-600 dark:text-amber-400" aria-hidden="true" />
           <span className="font-medium text-neutral-950 dark:text-neutral-50">Motivo: </span>
-          <span className="text-neutral-700 dark:text-neutral-300 capitalize">{getReasonLabel()}</span>
+          <span className="text-neutral-700 dark:text-neutral-300 capitalize">{getReasonLabel(report.reason)}</span>
         </div>
-        {report.details && (
+        {report.description && (
           <p className="text-sm text-neutral-600 dark:text-neutral-400 ml-6">
-            {report.details}
+            {report.description}
           </p>
         )}
       </div>
 
       {/* Reported Content Preview */}
-      {(report.reported_post || report.reported_user) && (
-        <div className="mb-4 p-4 bg-primary-50/50 dark:bg-primary-900/10 rounded-xl border border-primary-200/50 dark:border-primary-800/50">
-          <p className="text-xs font-medium text-primary-700 dark:text-primary-300 mb-2">Conteúdo denunciado</p>
-          {report.reported_post && (
-            <div className="flex items-start gap-3">
-              {report.reported_post.media_url && (
-                <div className="w-16 h-16 rounded-lg overflow-hidden flex-shrink-0 bg-neutral-200 dark:bg-neutral-700">
-                  {report.reported_post.media_type === 'video' ? (
-                    <video src={report.reported_post.media_url} muted className="w-full h-full object-cover" />
-                  ) : (
-                    <img src={report.reported_post.media_url} alt="" className="w-full h-full object-cover" />
-                  )}
-                </div>
-              )}
-              <div className="flex-1 min-w-0">
-                <p className="font-medium text-neutral-950 dark:text-neutral-50 truncate">{report.reported_post.title}</p>
-                <p className="text-sm text-neutral-600 dark:text-neutral-400 truncate line-clamp-2 mt-1">{report.reported_post.content}</p>
-              </div>
-            </div>
-          )}
-          {report.reported_user && !report.reported_post && (
-            <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-full bg-gradient-to-br from-primary-500 to-secondary-500 flex items-center justify-center flex-shrink-0">
-                <span className="text-white font-semibold">
-                  {report.reported_user.full_name?.[0] || report.reported_user.username?.[0] || 'U'}
-                </span>
-              </div>
-              <div>
-                <p className="font-medium text-neutral-950 dark:text-neutral-50">@{report.reported_user.username}</p>
-                <p className="text-sm text-neutral-600 dark:text-neutral-400">{report.reported_user.full_name}</p>
-              </div>
-            </div>
-          )}
-        </div>
-      )}
+      <div className="mb-4 p-4 bg-primary-50/50 dark:bg-primary-900/10 rounded-xl border border-primary-200/50 dark:border-primary-800/50">
+        <p className="text-xs font-medium text-primary-700 dark:text-primary-300 mb-2">Conteúdo denunciado</p>
+        {getReportedContentPreview()}
+      </div>
 
       {/* Actions */}
       <div className="flex items-center gap-2 pt-4 border-t border-neutral-200/50 dark:border-neutral-700/50">
@@ -277,38 +286,94 @@ export default function AdminReports() {
   const [selectedStatus, setSelectedStatus] = useState('all');
   const [viewingReport, setViewingReport] = useState<AdminReport | null>(null);
 
-  useEffect(() => {
-    const fetchReports = async () => {
-      setIsLoading(true);
-      try {
-        const { data, error } = await supabase
-          .from('reports')
-          .select(`
-            *,
-            reporter:profiles!reports_reporter_id_fkey(id, full_name, username, avatar_url),
-            reported_user:profiles!reports_reported_user_id_fkey(id, full_name, username, avatar_url),
-            reported_post:posts!reports_reported_post_id_fkey(id, title, content, media_type, media_url)
-          `)
-          .order('created_at', { ascending: false });
+  const fetchReports = useCallback(async () => {
+    setIsLoading(true);
+    try {
+      // First fetch reports with reporter
+      const { data: reportsData, error: reportsError } = await supabase
+        .from('reports')
+        .select(`
+          *,
+          reporter:profiles!reports_reporter_id_fkey(*)
+        `)
+        .order('created_at', { ascending: false });
 
-        if (error) throw error;
+      if (reportsError) throw reportsError;
 
-        setReports(data || []);
-      } catch (error) {
-        console.error('Error fetching reports:', error);
-        toast({ type: 'error', title: 'Erro ao carregar denúncias' });
-      } finally {
+      if (!reportsData || reportsData.length === 0) {
+        setReports([]);
         setIsLoading(false);
+        return;
       }
-    };
 
-    fetchReports();
+      // Group reported_ids by type for batch fetching
+      const postIds = reportsData
+        .filter(r => r.reported_type === 'post')
+        .map(r => r.reported_id);
+      const commentIds = reportsData
+        .filter(r => r.reported_type === 'comment')
+        .map(r => r.reported_id);
+      const profileIds = reportsData
+        .filter(r => r.reported_type === 'profile')
+        .map(r => r.reported_id);
+
+      // Fetch related entities in parallel
+      const [postsData, commentsData, profilesData] = await Promise.all([
+        postIds.length > 0 ? supabase.from('posts').select('*').in('id', postIds) : { data: null, error: null },
+        commentIds.length > 0 ? supabase.from('comments').select('*, author:profiles!comments_author_id_fkey(*)').in('id', commentIds) : { data: null, error: null },
+        profileIds.length > 0 ? supabase.from('profiles').select('*').in('id', profileIds) : { data: null, error: null },
+      ]);
+
+      if (postsData.error) throw postsData.error;
+      if (commentsData.error) throw commentsData.error;
+      if (profilesData.error) throw profilesData.error;
+
+      // Create lookup maps
+      const postsMap = new Map<string, Post>((postsData.data || []).map(p => [p.id, p]));
+      const commentsMap = new Map<string, Comment>((commentsData.data || []).map(c => [c.id, c]));
+      const profilesMap = new Map<string, Profile>((profilesData.data || []).map(p => [p.id, p]));
+
+      // Merge data
+      const enrichedReports: AdminReport[] = reportsData.map(report => {
+        let reportedUser: Profile | undefined;
+        let reportedPost: Post | undefined;
+        let reportedComment: Comment | undefined;
+
+        if (report.reported_type === 'profile') {
+          reportedUser = profilesMap.get(report.reported_id);
+        } else if (report.reported_type === 'post') {
+          reportedPost = postsMap.get(report.reported_id);
+        } else if (report.reported_type === 'comment') {
+          reportedComment = commentsMap.get(report.reported_id);
+        }
+
+        return {
+          ...report,
+          reportedUser,
+          reportedPost,
+          reportedComment,
+        } as AdminReport;
+      });
+
+      setReports(enrichedReports);
+    } catch (error) {
+      console.error('Error fetching reports:', error);
+      toast({ type: 'error', title: 'Erro ao carregar denúncias' });
+    } finally {
+      setIsLoading(false);
+    }
   }, [supabase, toast]);
+
+  useEffect(() => {
+    fetchReports();
+  }, [fetchReports]);
 
   const filteredReports = reports.filter(report => {
     const matchesSearch = report.reporter.username?.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      report.reporter.full_name?.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      report.reported_user?.username?.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      report.reporter.display_name?.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      report.reportedUser?.username?.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      report.reportedUser?.display_name?.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      report.reportedPost?.title?.toLowerCase().includes(searchQuery.toLowerCase()) ||
       report.reason.toLowerCase().includes(searchQuery.toLowerCase());
     const matchesStatus = selectedStatus === 'all' || report.status === selectedStatus;
     return matchesSearch && matchesStatus;
@@ -316,7 +381,17 @@ export default function AdminReports() {
 
   const handleResolve = async (reportId: string) => {
     try {
-      const { error } = await adminService.resolveReport(reportId, 'resolved');
+      // Use direct update since RPC might not exist
+      const { error } = await supabase
+        .from('reports')
+        .update({
+          status: 'resolved',
+          moderator_id: supabase.auth.getUser().then(({ data }) => data.user?.id),
+          moderation_notes: 'Resolvido pelo administrador',
+          resolved_at: new Date().toISOString(),
+        })
+        .eq('id', reportId);
+
       if (error) throw error;
 
       toast({ type: 'success', title: 'Denúncia resolvida' });
@@ -329,7 +404,16 @@ export default function AdminReports() {
 
   const handleDismiss = async (reportId: string) => {
     try {
-      const { error } = await adminService.resolveReport(reportId, 'dismissed');
+      const { error } = await supabase
+        .from('reports')
+        .update({
+          status: 'dismissed',
+          moderator_id: supabase.auth.getUser().then(({ data }) => data.user?.id),
+          moderation_notes: 'Arquivado pelo administrador',
+          resolved_at: new Date().toISOString(),
+        })
+        .eq('id', reportId);
+
       if (error) throw error;
 
       toast({ type: 'success', title: 'Denúncia arquivada' });
@@ -515,51 +599,70 @@ export default function AdminReports() {
                   <div className="flex items-center gap-3">
                     <div className="w-12 h-12 rounded-full bg-gradient-to-br from-primary-500 to-secondary-500 flex items-center justify-center">
                       <span className="text-white font-semibold">
-                        {viewingReport.reporter.full_name?.[0] || viewingReport.reporter.username?.[0] || 'A'}
+                        {viewingReport.reporter.display_name?.[0] || viewingReport.reporter.username?.[0] || 'A'}
                       </span>
                     </div>
                     <div>
                       <p className="font-semibold text-neutral-950 dark:text-neutral-50">@{viewingReport.reporter.username}</p>
-                      <p className="text-sm text-neutral-500 dark:text-neutral-400">{viewingReport.reporter.full_name}</p>
+                      <p className="text-sm text-neutral-500 dark:text-neutral-400">{viewingReport.reporter.display_name}</p>
                     </div>
                   </div>
                 </div>
 
                 {/* Reported User */}
-                {viewingReport.reported_user && (
+                {viewingReport.reported_type === 'profile' && viewingReport.reportedUser && (
                   <div className="bg-neutral-50/50 dark:bg-neutral-800/50 rounded-xl p-4 border border-neutral-200/50 dark:border-neutral-700/50">
                     <p className="text-xs font-semibold text-neutral-600 dark:text-neutral-400 uppercase tracking-wider mb-2">Usuário Denunciado</p>
                     <div className="flex items-center gap-3">
                       <div className="w-12 h-12 rounded-full bg-gradient-to-br from-rose-500 to-red-500 flex items-center justify-center">
                         <span className="text-white font-semibold">
-                          {viewingReport.reported_user.full_name?.[0] || viewingReport.reported_user.username?.[0] || 'U'}
+                          {viewingReport.reportedUser.display_name?.[0] || viewingReport.reportedUser.username?.[0] || 'U'}
                         </span>
                       </div>
                       <div>
-                        <p className="font-semibold text-neutral-950 dark:text-neutral-50">@{viewingReport.reported_user.username}</p>
-                        <p className="text-sm text-neutral-500 dark:text-neutral-400">{viewingReport.reported_user.full_name}</p>
+                        <p className="font-semibold text-neutral-950 dark:text-neutral-50">@{viewingReport.reportedUser.username}</p>
+                        <p className="text-sm text-neutral-500 dark:text-neutral-400">{viewingReport.reportedUser.display_name}</p>
                       </div>
                     </div>
                   </div>
                 )}
 
                 {/* Reported Post */}
-                {viewingReport.reported_post && (
+                {viewingReport.reported_type === 'post' && viewingReport.reportedPost && (
                   <div className="bg-neutral-50/50 dark:bg-neutral-800/50 rounded-xl p-4 border border-neutral-200/50 dark:border-neutral-700/50">
                     <p className="text-xs font-semibold text-neutral-600 dark:text-neutral-400 uppercase tracking-wider mb-2">Post Denunciado</p>
                     <div className="flex gap-3">
-                      {viewingReport.reported_post.media_url && (
+                      {viewingReport.reportedPost.featured_image_url && (
                         <div className="w-24 h-24 rounded-lg overflow-hidden flex-shrink-0 bg-neutral-200 dark:bg-neutral-700">
-                          {viewingReport.reported_post.media_type === 'video' ? (
-                            <video src={viewingReport.reported_post.media_url} muted className="w-full h-full object-cover" />
-                          ) : (
-                            <img src={viewingReport.reported_post.media_url} alt="" className="w-full h-full object-cover" />
-                          )}
+                          <img src={viewingReport.reportedPost.featured_image_url} alt="" className="w-full h-full object-cover" />
+                        </div>
+                      )}
+                      {viewingReport.reportedPost.video_url && !viewingReport.reportedPost.featured_image_url && (
+                        <div className="w-24 h-24 rounded-lg overflow-hidden flex-shrink-0 bg-neutral-200 dark:bg-neutral-700 flex items-center justify-center">
+                          <Video className="w-8 h-8 text-neutral-400" aria-hidden="true" />
                         </div>
                       )}
                       <div className="flex-1 min-w-0">
-                        <p className="font-semibold text-neutral-950 dark:text-neutral-50 truncate">{viewingReport.reported_post.title}</p>
-                        <p className="text-sm text-neutral-600 dark:text-neutral-400 mt-1 line-clamp-3">{viewingReport.reported_post.content}</p>
+                        <p className="font-semibold text-neutral-950 dark:text-neutral-50 truncate">{viewingReport.reportedPost.title}</p>
+                        <p className="text-sm text-neutral-600 dark:text-neutral-400 mt-1 line-clamp-3">{viewingReport.reportedPost.content}</p>
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                {/* Reported Comment */}
+                {viewingReport.reported_type === 'comment' && viewingReport.reportedComment && (
+                  <div className="bg-neutral-50/50 dark:bg-neutral-800/50 rounded-xl p-4 border border-neutral-200/50 dark:border-neutral-700/50">
+                    <p className="text-xs font-semibold text-neutral-600 dark:text-neutral-400 uppercase tracking-wider mb-2">Comentário Denunciado</p>
+                    <div className="flex items-start gap-3">
+                      <div className="w-10 h-10 rounded-full bg-gradient-to-br from-primary-500 to-secondary-500 flex items-center justify-center flex-shrink-0">
+                        <span className="text-white font-semibold">
+                          {viewingReport.reportedComment.author?.display_name?.[0] || viewingReport.reportedComment.author?.username?.[0] || 'U'}
+                        </span>
+                      </div>
+                      <div className="flex-1 min-w-0">
+                        <p className="font-medium text-neutral-950 dark:text-neutral-50">@{viewingReport.reportedComment.author?.username || 'Anônimo'}</p>
+                        <p className="text-sm text-neutral-600 dark:text-neutral-400 mt-1">{viewingReport.reportedComment.content}</p>
                       </div>
                     </div>
                   </div>
@@ -570,25 +673,10 @@ export default function AdminReports() {
                   <div className="flex items-center gap-2 mb-2">
                     <AlertTriangle className="w-4 h-4 text-amber-600 dark:text-amber-400" aria-hidden="true" />
                     <span className="font-semibold text-neutral-950 dark:text-neutral-50">Motivo: </span>
-                    <span className="text-neutral-700 dark:text-neutral-300 capitalize">
-                      {(() => {
-                        const reasons: Record<string, string> = {
-                          spam: 'Spam',
-                          harassment: 'Assédio',
-                          hate_speech: 'Discurso de ódio',
-                          violence: 'Violência',
-                          sexual_content: 'Conteúdo sexual',
-                          illegal: 'Atividade ilegal',
-                          copyright: 'Direitos autorais',
-                          misinformation: 'Desinformação',
-                          other: 'Outro',
-                        };
-                        return reasons[viewingReport.reason] || viewingReport.reason;
-                      })()}
-                    </span>
+                    <span className="text-neutral-700 dark:text-neutral-300 capitalize">{getReasonLabel(viewingReport.reason)}</span>
                   </div>
-                  {viewingReport.details && (
-                    <p className="text-sm text-neutral-700 dark:text-neutral-300 ml-6 mt-2">{viewingReport.details}</p>
+                  {viewingReport.description && (
+                    <p className="text-sm text-neutral-700 dark:text-neutral-300 ml-6 mt-2">{viewingReport.description}</p>
                   )}
                 </div>
 

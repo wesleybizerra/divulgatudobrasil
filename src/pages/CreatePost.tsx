@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useSupabase } from '../contexts/SupabaseContext';
 import { postsService, categoriesService, tagsService, postMediaService, postLinksService, youtubeService } from '../services/supabase';
@@ -8,7 +8,8 @@ import { z } from 'zod';
 import { zodResolver } from '@hookform/resolvers/zod';
 import {
   X, Image, Video, Globe, Link2, Loader2, Save, Send,
-  MessageSquare, Tag as TagIcon, MapPin, Youtube, Smartphone, Instagram, Facebook, Twitch, Mail
+  MessageSquare, Tag as TagIcon, MapPin, Youtube, Smartphone, Instagram, Facebook, Twitch, Mail,
+  AlertCircle, CheckCircle, Upload, XCircle
 } from 'lucide-react';
 import { toast } from '../components/ui/toast';
 
@@ -20,18 +21,18 @@ const schema = z.object({
   featured_image: z.instanceof(File).optional().nullable(),
   featured_image_alt: z.string().optional(),
   images: z.array(z.instanceof(File)).optional(),
-  video_url: z.string().url().optional().nullable(),
+  video_url: z.string().url().optional().nullable().or(z.literal('')).transform(val => val === '' ? null : val),
   video_type: z.enum(['youtube', 'shorts', 'live', 'vimeo', 'twitch', 'upload', 'none']).default('none'),
   video_file: z.instanceof(File).optional().nullable(),
   location: z.string().optional(),
   latitude: z.number().optional().nullable(),
   longitude: z.number().optional().nullable(),
   cta_text: z.string().optional(),
-  cta_url: z.string().url().optional().nullable(),
+  cta_url: z.string().url().optional().nullable().or(z.literal('')).transform(val => val === '' ? null : val),
   tags: z.array(z.string()).optional(),
   links: z.array(z.object({
     platform: z.enum(['youtube', 'instagram', 'tiktok', 'facebook', 'twitch', 'whatsapp', 'website', 'email', 'other']),
-    url: z.string().url(),
+    url: z.string().url().or(z.literal('')).transform(val => val === '' ? null : val),
     title: z.string().optional(),
   })).optional(),
   visibility: z.enum(['public', 'unlisted', 'private', 'followers']).default('public'),
@@ -50,6 +51,11 @@ export default function CreatePost() {
   const [isLoading, setIsLoading] = useState(false);
   const [isSavingDraft, setIsSavingDraft] = useState(false);
   const [videoPreview, setVideoPreview] = useState<{ id: string; type: string; embedUrl: string } | null>(null);
+  const [isAdmin, setIsAdmin] = useState(false);
+  const [adminChecked, setAdminChecked] = useState(false);
+  const [formMessage, setFormMessage] = useState<{ type: 'loading' | 'success' | 'error'; text: string } | null>(null);
+  const [uploadProgress, setUploadProgress] = useState<{ type: 'image' | 'video'; fileName: string; progress: number } | null>(null);
+  const isSubmittingRef = useRef(false);
 
   const form = useForm<FormData>({
     resolver: zodResolver(schema) as any,
@@ -61,14 +67,14 @@ export default function CreatePost() {
       featured_image: null,
       featured_image_alt: '',
       images: [],
-      video_url: '',
+      video_url: null,
       video_type: 'none',
       video_file: null,
       location: '',
       latitude: null,
       longitude: null,
       cta_text: '',
-      cta_url: '',
+      cta_url: null,
       tags: [],
       links: [],
       visibility: 'public',
@@ -89,7 +95,25 @@ export default function CreatePost() {
     loadCategories();
   }, []);
 
-  const handleVideoUrlChange = async (url: string) => {
+  useEffect(() => {
+    if (user && !adminChecked) {
+      const checkAdmin = async () => {
+        try {
+          const { data, error } = await supabase.rpc('is_admin', { user_id: user.id });
+          if (!error && data === true) {
+            setIsAdmin(true);
+          }
+        } catch (e) {
+          console.debug('Admin check failed:', e);
+        } finally {
+          setAdminChecked(true);
+        }
+      };
+      checkAdmin();
+    }
+  }, [user, adminChecked, supabase]);
+
+  const handleVideoUrlChange = useCallback(async (url: string) => {
     form.setValue('video_url', url);
 
     if (!url) {
@@ -113,14 +137,13 @@ export default function CreatePost() {
       form.setValue('video_type', 'none');
       setVideoPreview(null);
     }
-  };
+  }, [form]);
 
   const handleFileUpload = async (files: FileList, fieldName: string) => {
     const fileArray = Array.from(files);
     const uploadedFiles: File[] = [];
 
     for (const file of fileArray) {
-      // Validate file type
       const allowedImageTypes = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
       const allowedVideoTypes = ['video/mp4', 'video/webm'];
 
@@ -133,7 +156,6 @@ export default function CreatePost() {
         continue;
       }
 
-      // Validate file size (50MB for images, 100MB for videos)
       const maxSize = file.type.startsWith('video/') ? 100 * 1024 * 1024 : 50 * 1024 * 1024;
       if (file.size > maxSize) {
         toast({
@@ -189,40 +211,139 @@ export default function CreatePost() {
     appendLink({ platform, url: '', title: '' });
   };
 
+  const uploadImageWithProgress = async (file: File, userId: string, index: number): Promise<string> => {
+    return new Promise((resolve, reject) => {
+      const fileExt = file.name.split('.').pop() || 'bin';
+      const fileName = `${userId}/${Date.now()}_${index}_${crypto.randomUUID()}.${fileExt}`;
+
+      const uploadTask = supabase.storage.from('post-images').upload(fileName, file, { upsert: false });
+
+      // Simulate progress updates (Supabase doesn't provide real progress for browser uploads)
+      const progressInterval = setInterval(() => {
+        setUploadProgress(prev => prev ? { ...prev, progress: Math.min(prev.progress + 10, 90) } : null);
+      }, 200);
+
+      uploadTask.then(async ({ data: uploadData, error: uploadError }) => {
+        clearInterval(progressInterval);
+        setUploadProgress(null);
+
+        if (uploadError) {
+          reject(new Error(uploadError.message));
+          return;
+        }
+
+        if (!uploadData) {
+          reject(new Error('Upload falhou - sem dados de retorno'));
+          return;
+        }
+
+        const { data: publicUrlData } = supabase.storage.from('post-images').getPublicUrl(fileName);
+        resolve(publicUrlData.publicUrl);
+      }).catch((err) => {
+        clearInterval(progressInterval);
+        setUploadProgress(null);
+        reject(err);
+      });
+    });
+  };
+
+  const uploadVideoWithProgress = async (file: File, userId: string): Promise<string> => {
+    return new Promise((resolve, reject) => {
+      const fileExt = file.name.split('.').pop() || 'bin';
+      const fileName = `${userId}/${Date.now()}_${crypto.randomUUID()}.${fileExt}`;
+
+      const uploadTask = supabase.storage.from('post-videos').upload(fileName, file, { upsert: false });
+
+      const progressInterval = setInterval(() => {
+        setUploadProgress(prev => prev ? { ...prev, progress: Math.min(prev.progress + 5, 90) } : null);
+      }, 500);
+
+      uploadTask.then(async ({ data: uploadData, error: uploadError }) => {
+        clearInterval(progressInterval);
+        setUploadProgress(null);
+
+        if (uploadError) {
+          reject(new Error(uploadError.message));
+          return;
+        }
+
+        if (!uploadData) {
+          reject(new Error('Upload falhou - sem dados de retorno'));
+          return;
+        }
+
+        const { data: publicUrlData } = supabase.storage.from('post-videos').getPublicUrl(fileName);
+        resolve(publicUrlData.publicUrl);
+      }).catch((err) => {
+        clearInterval(progressInterval);
+        setUploadProgress(null);
+        reject(err);
+      });
+    });
+  };
+
   const createPost = async (data: FormData, status: 'draft' | 'published') => {
     if (!user) throw new Error('Usuário não autenticado');
+
+    // Determine status and moderation_status based on user role
+    let finalStatus = status;
+    let moderationStatus = 'pending';
+    let publishedAt: string | null = null;
+
+    if (status === 'published') {
+      if (isAdmin) {
+        finalStatus = 'published';
+        moderationStatus = 'approved';
+        publishedAt = new Date().toISOString();
+      } else {
+        // Regular users: pending approval
+        finalStatus = 'pending';
+        moderationStatus = 'pending';
+        publishedAt = null;
+      }
+    } else {
+      // Draft
+      finalStatus = 'draft';
+      moderationStatus = 'pending';
+      publishedAt = null;
+    }
 
     // Upload featured image
     let featuredImageUrl = '';
     if (data.featured_image) {
-      const { data: uploadData, error: uploadError } = await postMediaService.uploadImage(
-        data.featured_image,
-        `temp_${Date.now()}`
-      );
-      if (uploadError) throw new Error(uploadError.message);
-      featuredImageUrl = uploadData?.url || '';
+      setFormMessage({ type: 'loading', text: 'Enviando imagem de capa...' });
+      setUploadProgress({ type: 'image', fileName: data.featured_image.name, progress: 0 });
+      try {
+        featuredImageUrl = await uploadImageWithProgress(data.featured_image, user.id, 0);
+      } catch (err) {
+        throw new Error(`Erro ao enviar imagem de capa: ${err instanceof Error ? err.message : 'Erro desconhecido'}`);
+      }
     }
 
     // Upload additional images
     const imageUrls: string[] = [];
-    for (const image of data.images || []) {
-      const { data: uploadData, error: uploadError } = await postMediaService.uploadImage(
-        image,
-        `temp_${Date.now()}_${image.name}`
-      );
-      if (uploadError) throw new Error(uploadError.message);
-      if (uploadData?.url) imageUrls.push(uploadData.url);
+    for (let i = 0; i < (data.images || []).length; i++) {
+      const image = data.images![i];
+      setFormMessage({ type: 'loading', text: `Enviando imagem ${i + 1} de ${data.images!.length}...` });
+      setUploadProgress({ type: 'image', fileName: image.name, progress: 0 });
+      try {
+        const url = await uploadImageWithProgress(image, user.id, i + 1);
+        imageUrls.push(url);
+      } catch (err) {
+        throw new Error(`Erro ao enviar imagem ${image.name}: ${err instanceof Error ? err.message : 'Erro desconhecido'}`);
+      }
     }
 
     // Upload video file
     let videoUrl = data.video_url;
     if (data.video_file) {
-      const { data: uploadData, error: uploadError } = await postMediaService.uploadVideo(
-        data.video_file,
-        `temp_${Date.now()}_${data.video_file.name}`
-      );
-      if (uploadError) throw new Error(uploadError.message);
-      videoUrl = uploadData?.url || '';
+      setFormMessage({ type: 'loading', text: 'Enviando vídeo...' });
+      setUploadProgress({ type: 'video', fileName: data.video_file.name, progress: 0 });
+      try {
+        videoUrl = await uploadVideoWithProgress(data.video_file, user.id);
+      } catch (err) {
+        throw new Error(`Erro ao enviar vídeo: ${err instanceof Error ? err.message : 'Erro desconhecido'}`);
+      }
     }
 
     // Create or update tags
@@ -231,14 +352,15 @@ export default function CreatePost() {
     const tagIds = createdTags.map(t => t.id);
 
     // Create post
+    setFormMessage({ type: 'loading', text: 'Publicando sua divulgação...' });
     const { data: post, error: postError } = await postsService.create({
       author_id: user.id,
       category_id: data.category_id,
       title: data.title,
-      slug: '', // Will be generated by trigger
+      slug: '',
       description: data.description,
       content: data.content,
-      status,
+      status: finalStatus,
       visibility: data.visibility,
       featured_image_url: featuredImageUrl,
       featured_image_alt: data.featured_image_alt,
@@ -253,13 +375,13 @@ export default function CreatePost() {
       is_featured: false,
       is_sponsored: false,
       sponsored_until: null,
-      moderation_status: 'pending',
+      moderation_status: moderationStatus,
       moderation_notes: null,
-      published_at: status === 'published' ? new Date().toISOString() : null,
+      published_at: publishedAt,
     });
 
     if (postError) throw new Error(postError.message);
-    if (!post) throw new Error('Failed to create post');
+    if (!post) throw new Error('Falha ao criar publicação');
 
     // Add post media
     if (featuredImageUrl) {
@@ -303,48 +425,74 @@ export default function CreatePost() {
       await supabase.from('post_tags').insert(tagLinks);
     }
 
-    return post;
+    return { post, finalStatus, moderationStatus };
   };
 
   const onSubmit = async (data: FormData) => {
+    if (isSubmittingRef.current) return;
+    isSubmittingRef.current = true;
+
     setIsLoading(true);
+    setFormMessage({ type: 'loading', text: 'Publicando sua divulgação...' });
     try {
-      const post = await createPost(data, 'published');
+      const result = await createPost(data, 'published');
+      const message = isAdmin
+        ? 'Divulgação publicada com sucesso!'
+        : 'Sua divulgação foi enviada com sucesso e está aguardando aprovação.';
+
+      setFormMessage({ type: 'success', text: message });
       toast({
         type: 'success',
-        title: 'Publicação criada!',
-        message: 'Sua publicação está online.',
+        title: isAdmin ? 'Publicação criada!' : 'Enviado para aprovação!',
+        message,
       });
-      navigate(`/divulgacao/${post.slug}/${post.id}`);
+
+      // Small delay to show success message before navigation
+      setTimeout(() => {
+        navigate(`/divulgacao/${result.post.slug}/${result.post.id}`);
+      }, 1500);
     } catch (error) {
       console.error('Error creating post:', error);
+      const errorMessage = error instanceof Error ? error.message : 'Não foi possível publicar. Tente novamente.';
+      setFormMessage({ type: 'error', text: errorMessage });
       toast({
         type: 'error',
         title: 'Erro ao criar publicação',
-        message: error instanceof Error ? error.message : 'Tente novamente.',
+        message: errorMessage,
       });
     } finally {
       setIsLoading(false);
+      isSubmittingRef.current = false;
     }
   };
 
   const saveDraft = async (data: FormData) => {
+    if (isSubmittingRef.current) return;
+    isSubmittingRef.current = true;
+
     setIsSavingDraft(true);
+    setFormMessage({ type: 'loading', text: 'Salvando rascunho...' });
     try {
       await createPost(data, 'draft');
+      const message = 'Rascunho salvo! Você pode continuar editando depois.';
+      setFormMessage({ type: 'success', text: message });
       toast({
         type: 'success',
         title: 'Rascunho salvo!',
-        message: 'Você pode continuar editando depois.',
+        message,
       });
     } catch (error) {
+      console.error('Error saving draft:', error);
+      const errorMessage = error instanceof Error ? error.message : 'Erro ao salvar rascunho. Tente novamente.';
+      setFormMessage({ type: 'error', text: errorMessage });
       toast({
         type: 'error',
         title: 'Erro ao salvar rascunho',
-        message: error instanceof Error ? error.message : 'Tente novamente.',
+        message: errorMessage,
       });
     } finally {
       setIsSavingDraft(false);
+      isSubmittingRef.current = false;
     }
   };
 
@@ -365,6 +513,26 @@ export default function CreatePost() {
     'twitch', 'whatsapp', 'website', 'email', 'other'
   ];
 
+  const renderFormMessage = () => {
+    if (!formMessage) return null;
+    const icons = {
+      loading: <Loader2 className="w-5 h-5 animate-spin" />,
+      success: <CheckCircle className="w-5 h-5" />,
+      error: <AlertCircle className="w-5 h-5" />,
+    };
+    const colors = {
+      loading: 'bg-blue-50 dark:bg-blue-900/30 text-blue-700 dark:text-blue-400 border-blue-200 dark:border-blue-800',
+      success: 'bg-green-50 dark:bg-green-900/30 text-green-700 dark:text-green-400 border-green-200 dark:border-green-800',
+      error: 'bg-red-50 dark:bg-red-900/30 text-red-700 dark:text-red-400 border-red-200 dark:border-red-800',
+    };
+    return (
+      <div className={`flex items-center gap-3 p-4 rounded-lg border ${colors[formMessage.type]} animate-in fade-in slide-y-full`} role="alert">
+        {icons[formMessage.type]}
+        <span className="font-medium">{formMessage.text}</span>
+      </div>
+    );
+  };
+
   return (
     <div className="max-w-4xl mx-auto p-4 lg:p-8">
       <div className="mb-8">
@@ -375,6 +543,8 @@ export default function CreatePost() {
           Compartilhe seu trabalho com o mundo. Adicione textos, imagens, vídeos e links.
         </p>
       </div>
+
+      {renderFormMessage()}
 
       <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-8">
         {/* Title & Category */}
@@ -387,6 +557,7 @@ export default function CreatePost() {
               {...form.register('title')}
               className="w-full px-4 py-3 border border-gray-300 dark:border-gray-700 rounded-lg bg-white dark:bg-gray-800 focus:ring-2 focus:ring-primary-500 focus:border-transparent text-lg"
               placeholder="Ex: Meu novo canal de programação no YouTube"
+              disabled={isLoading}
             />
             {form.formState.errors.title && (
               <p className="mt-1 text-sm text-red-500 dark:text-red-400">{form.formState.errors.title.message}</p>
@@ -400,6 +571,7 @@ export default function CreatePost() {
             <select
               {...form.register('category_id')}
               className="w-full px-4 py-3 border border-gray-300 dark:border-gray-700 rounded-lg bg-white dark:bg-gray-800 focus:ring-2 focus:ring-primary-500 focus:border-transparent"
+              disabled={isLoading}
             >
               <option value="">Selecione uma categoria (opcional)</option>
               {categories.map(cat => (
@@ -420,6 +592,7 @@ export default function CreatePost() {
             className="w-full px-4 py-3 border border-gray-300 dark:border-gray-700 rounded-lg bg-white dark:bg-gray-800 focus:ring-2 focus:ring-primary-500 focus:border-transparent"
             placeholder="Uma descrição breve que aparecerá nos cards e no feed..."
             maxLength={500}
+            disabled={isLoading}
           />
           <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
             {form.watch('description')?.length || 0}/500 caracteres
@@ -436,6 +609,7 @@ export default function CreatePost() {
             rows={6}
             className="w-full px-4 py-3 border border-gray-300 dark:border-gray-700 rounded-lg bg-white dark:bg-gray-800 focus:ring-2 focus:ring-primary-500 focus:border-transparent font-mono text-sm"
             placeholder="Texto completo da publicação (suporta markdown básico)..."
+            disabled={isLoading}
           />
         </div>
 
@@ -452,6 +626,7 @@ export default function CreatePost() {
               onChange={(e) => e.target.files && handleFileUpload(e.target.files, 'featured_image')}
               className="hidden"
               id="featured-image-input"
+              disabled={isLoading}
             />
             <label htmlFor="featured-image-input" className="cursor-pointer">
               <div className="mx-auto w-16 h-16 rounded-full bg-primary-100 dark:bg-primary-900/30 flex items-center justify-center mb-4">
@@ -473,6 +648,7 @@ export default function CreatePost() {
                 {...form.register('featured_image_alt')}
                 className="mt-2 w-full px-3 py-2 border border-gray-300 dark:border-gray-700 rounded-lg bg-white dark:bg-gray-800 text-sm"
                 placeholder="Texto alternativo (acessibilidade)"
+                disabled={isLoading}
               />
             </div>
           )}
@@ -491,6 +667,7 @@ export default function CreatePost() {
             onChange={(e) => e.target.files && handleFileUpload(e.target.files, 'images')}
             className="hidden"
             id="images-input"
+            disabled={isLoading}
           />
           <label htmlFor="images-input" className="cursor-pointer">
             <div className="border-2 border-dashed border-gray-300 dark:border-gray-700 rounded-xl p-8 text-center hover:border-primary-400 transition-colors">
@@ -511,7 +688,8 @@ export default function CreatePost() {
                   <button
                     type="button"
                     onClick={() => removeImage(index)}
-                    className="absolute top-1 right-1 w-6 h-6 rounded-full bg-red-500/90 text-white flex items-center justify-center hover:bg-red-500 transition-colors"
+                    disabled={isLoading}
+                    className="absolute top-1 right-1 w-6 h-6 rounded-full bg-red-500/90 text-white flex items-center justify-center hover:bg-red-500 transition-colors disabled:opacity-50"
                   >
                     <X className="w-4 h-4" />
                   </button>
@@ -540,6 +718,7 @@ export default function CreatePost() {
                 onChange={(e) => handleVideoUrlChange(e.target.value)}
                 className="w-full px-4 py-3 border border-gray-300 dark:border-gray-700 rounded-lg bg-white dark:bg-gray-800 focus:ring-2 focus:ring-primary-500 focus:border-transparent"
                 placeholder="https://youtube.com/watch?v=... ou https://youtu.be/..."
+                disabled={isLoading}
               />
               <p className="mt-1 text-sm text-gray-500 dark:text-gray-500">
                 Cole o link e o player será incorporado automaticamente. Suporta vídeos normais, Shorts (vertical) e Lives.
@@ -576,6 +755,7 @@ export default function CreatePost() {
                 accept="video/mp4,video/webm"
                 onChange={(e) => e.target.files && handleFileUpload(e.target.files, 'video_file')}
                 className="w-full px-4 py-3 border border-gray-300 dark:border-gray-700 rounded-lg bg-white dark:bg-gray-800 focus:ring-2 focus:ring-primary-500 focus:border-transparent"
+                disabled={isLoading}
               />
               <p className="mt-1 text-sm text-gray-500 dark:text-gray-500">
                 MP4, WebM • Máx. 100MB • Para vídeos grandes, prefira links do YouTube
@@ -591,7 +771,7 @@ export default function CreatePost() {
               <Link2 className="w-5 h-5" />
               Links Externos
             </label>
-            <div className="flex gap-2">
+            <div className="flex flex-wrap gap-2">
               {linkPlatforms.map(platform => {
                 const Icon = platformIcons[platform];
                 return (
@@ -599,7 +779,8 @@ export default function CreatePost() {
                     key={platform}
                     type="button"
                     onClick={() => addLink(platform)}
-                    className="px-3 py-1 text-xs font-medium text-gray-700 dark:text-gray-300 bg-gray-100 dark:bg-gray-800 rounded-full hover:bg-primary-100 dark:hover:bg-primary-900/30 hover:text-primary-600 dark:hover:text-primary-400 transition-colors flex items-center gap-1"
+                    disabled={isLoading}
+                    className="px-3 py-1 text-xs font-medium text-gray-700 dark:text-gray-300 bg-gray-100 dark:bg-gray-800 rounded-full hover:bg-primary-100 dark:hover:bg-primary-900/30 hover:text-primary-600 dark:hover:text-primary-400 transition-colors flex items-center gap-1 disabled:opacity-50"
                   >
                     <Icon className="w-3 h-3" />
                     {platform}
@@ -619,6 +800,7 @@ export default function CreatePost() {
                     <select
                       {...form.register(`links.${index}.platform`)}
                       className="w-32 px-2 py-1 border border-gray-300 dark:border-gray-700 rounded bg-white dark:bg-gray-800 text-sm focus:ring-2 focus:ring-primary-500 focus:border-transparent"
+                      disabled={isLoading}
                     >
                       <option value="youtube">YouTube</option>
                       <option value="instagram">Instagram</option>
@@ -635,17 +817,20 @@ export default function CreatePost() {
                       {...form.register(`links.${index}.url`)}
                       className="flex-1 px-3 py-1 border border-gray-300 dark:border-gray-700 rounded bg-white dark:bg-gray-800 text-sm focus:ring-2 focus:ring-primary-500 focus:border-transparent"
                       placeholder="URL"
+                      disabled={isLoading}
                     />
                     <input
                       type="text"
                       {...form.register(`links.${index}.title`)}
                       className="w-40 px-3 py-1 border border-gray-300 dark:border-gray-700 rounded bg-white dark:bg-gray-800 text-sm focus:ring-2 focus:ring-primary-500 focus:border-transparent"
                       placeholder="Título"
+                      disabled={isLoading}
                     />
                     <button
                       type="button"
                       onClick={() => removeLink(index)}
-                      className="px-3 py-1 text-red-500 hover:text-red-600 dark:hover:text-red-400 transition-colors"
+                      disabled={isLoading}
+                      className="px-3 py-1 text-red-500 hover:text-red-600 dark:hover:text-red-400 transition-colors disabled:opacity-50"
                     >
                       <X className="w-4 h-4" />
                     </button>
@@ -674,7 +859,8 @@ export default function CreatePost() {
                 <button
                   type="button"
                   onClick={() => removeTag(tag)}
-                  className="hover:text-primary-500 dark:hover:text-primary-200"
+                  disabled={isLoading}
+                  className="hover:text-primary-500 dark:hover:text-primary-200 disabled:opacity-50"
                 >
                   <X className="w-3 h-3" />
                 </button>
@@ -692,6 +878,7 @@ export default function CreatePost() {
               }}
               className="flex-1 px-4 py-2 border border-gray-300 dark:border-gray-700 rounded-lg bg-white dark:bg-gray-800 focus:ring-2 focus:ring-primary-500 focus:border-transparent"
               placeholder="Digite uma tag e pressione Enter"
+              disabled={isLoading}
             />
           </div>
         </div>
@@ -707,6 +894,7 @@ export default function CreatePost() {
             {...form.register('location')}
             className="w-full px-4 py-3 border border-gray-300 dark:border-gray-700 rounded-lg bg-white dark:bg-gray-800 focus:ring-2 focus:ring-primary-500 focus:border-transparent"
             placeholder="Ex: São Paulo, SP"
+            disabled={isLoading}
           />
         </div>
 
@@ -721,6 +909,7 @@ export default function CreatePost() {
               {...form.register('cta_text')}
               className="w-full px-4 py-3 border border-gray-300 dark:border-gray-700 rounded-lg bg-white dark:bg-gray-800 focus:ring-2 focus:ring-primary-500 focus:border-transparent"
               placeholder="Ex: Conhecer meu canal"
+              disabled={isLoading}
             />
           </div>
           <div>
@@ -732,6 +921,7 @@ export default function CreatePost() {
               {...form.register('cta_url')}
               className="w-full px-4 py-3 border border-gray-300 dark:border-gray-700 rounded-lg bg-white dark:bg-gray-800 focus:ring-2 focus:ring-primary-500 focus:border-transparent"
               placeholder="https://seusite.com"
+              disabled={isLoading}
             />
           </div>
         </div>
@@ -745,6 +935,7 @@ export default function CreatePost() {
             <select
               {...form.register('visibility')}
               className="w-full px-4 py-3 border border-gray-300 dark:border-gray-700 rounded-lg bg-white dark:bg-gray-800 focus:ring-2 focus:ring-primary-500 focus:border-transparent"
+              disabled={isLoading}
             >
               <option value="public">Público - Visível para todos</option>
               <option value="unlisted">Não listado - Apenas quem tem o link</option>
@@ -759,10 +950,16 @@ export default function CreatePost() {
             <select
               {...form.register('status')}
               className="w-full px-4 py-3 border border-gray-300 dark:border-gray-700 rounded-lg bg-white dark:bg-gray-800 focus:ring-2 focus:ring-primary-500 focus:border-transparent"
+              disabled={isLoading}
             >
-              <option value="published">Publicar agora</option>
+              <option value="published">{isAdmin ? 'Publicar agora' : 'Enviar para aprovação'}</option>
               <option value="draft">Salvar como rascunho</option>
             </select>
+            {!isAdmin && (
+              <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
+                Publicações de usuários comuns passam por moderação antes de aparecerem no feed.
+              </p>
+            )}
           </div>
         </div>
 
@@ -771,16 +968,16 @@ export default function CreatePost() {
           <button
             type="button"
             onClick={() => form.handleSubmit(saveDraft)()}
-            disabled={isSavingDraft}
-            className="px-6 py-3 border border-gray-300 dark:border-gray-700 rounded-lg text-gray-700 dark:text-gray-300 font-medium hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors disabled:opacity-50"
+            disabled={isSavingDraft || isLoading}
+            className="px-6 py-3 border border-gray-300 dark:border-gray-700 rounded-lg text-gray-700 dark:text-gray-300 font-medium hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors disabled:opacity-50 flex items-center justify-center gap-2"
           >
-            <Save className="w-4 h-4 mr-2 inline" />
+            <Save className="w-4 h-4" />
             Salvar Rascunho
           </button>
 
           <button
             type="submit"
-            disabled={isLoading}
+            disabled={isLoading || isSavingDraft}
             className="flex-1 px-6 py-3 bg-primary-600 text-white rounded-lg font-medium hover:bg-primary-700 transition-colors disabled:opacity-50 flex items-center justify-center gap-2"
           >
             {isLoading ? (
@@ -791,7 +988,7 @@ export default function CreatePost() {
             ) : (
               <>
                 <Send className="w-5 h-5" />
-                Publicar
+                {isAdmin ? 'Publicar' : 'Enviar para Aprovação'}
               </>
             )}
           </button>

@@ -1,5 +1,5 @@
 import React from 'react';
-import { BrowserRouter,Routes,Route,Navigate } from 'react-router-dom';
+import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { useSupabase } from './contexts/SupabaseContext';
 import { MainLayout } from './layouts/MainLayout';
 import { AdminLayout } from './layouts/AdminLayout';
@@ -26,6 +26,7 @@ import AdminReports from './pages/admin/AdminReports';
 import AdminSettings from './pages/admin/AdminSettings';
 import NotFound from './pages/NotFound';
 import { ToastProvider } from './components/ui/Toaster';
+import { ErrorBoundary } from './components/ErrorBoundary';
 
 function PrivateRoute({ children }: { children: React.ReactNode }) {
   const { user, loading } = useSupabase();
@@ -46,75 +47,74 @@ function PrivateRoute({ children }: { children: React.ReactNode }) {
 }
 
 function AdminRoute({ children }: { children: React.ReactNode }) {
-  const { user, supabase } = useSupabase();
+  const { user, supabase, loading: authLoading } = useSupabase();
   const [isAdmin, setIsAdmin] = React.useState(false);
-  const [loading, setLoading] = React.useState(true);
+  const [adminCheckLoading, setAdminCheckLoading] = React.useState(true);
 
   React.useEffect(() => {
     const checkAdmin = async () => {
-      if (!user) {
+      if (!user?.id) {
         setIsAdmin(false);
-        setLoading(false);
+        setAdminCheckLoading(false);
         return;
       }
 
       try {
-        // First, try the is_admin() SECURITY DEFINER function
+        // Use ONLY the is_admin RPC function - no fallback to admin_autorizado column
         const { data, error } = await supabase.rpc('is_admin', { user_id: user.id });
 
         if (error) {
-          console.warn('is_admin RPC error, falling back to profile check:', error);
-          // Fallback: check user's profile for is_admin and admin_autorizado
-          const { data: profile } = await supabase
-            .from('profiles')
-            .select('is_admin, admin_autorizado')
-            .eq('id', user.id)
-            .single();
-
-          setIsAdmin(!!(profile?.is_admin && profile?.admin_autorizado));
+          console.error('is_admin RPC error:', error);
+          setIsAdmin(false);
         } else {
           setIsAdmin(!!data);
         }
       } catch (err) {
         console.error('Admin check failed:', err);
-        // Final fallback: check user's profile
-        try {
-          const { data: profile } = await supabase
-            .from('profiles')
-            .select('is_admin, admin_autorizado')
-            .eq('id', user.id)
-            .single();
-          setIsAdmin(!!(profile?.is_admin && profile?.admin_autorizado));
-        } catch {
-          setIsAdmin(false);
-        }
+        setIsAdmin(false);
       } finally {
-        setLoading(false);
+        setAdminCheckLoading(false);
       }
     };
     checkAdmin();
   }, [user, supabase]);
 
-  if (loading) {
+  if (authLoading || adminCheckLoading) {
     return (
-      <div className="min-h-screen flex items-center justify-center">
-        <div className="animate-pulse flex space-x-2">
-          <div className="h-8 w-8 rounded-full bg-primary-500"></div>
-          <div className="h-8 w-8 rounded-full bg-primary-500"></div>
-          <div className="h-8 w-8 rounded-full bg-primary-500"></div>
+      <div className="min-h-screen flex items-center justify-center bg-neutral-50 dark:bg-neutral-950">
+        <div className="animate-spin rounded-full h-12 w-12 border-4 border-primary-500 border-t-transparent" />
+      </div>
+    );
+  }
+
+  if (!isAdmin) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-neutral-50 dark:bg-neutral-950 px-4">
+        <div className="text-center max-w-md">
+          <div className="w-16 h-16 mx-auto mb-4 bg-red-100 dark:bg-red-900/30 rounded-full flex items-center justify-center">
+            <svg className="w-8 h-8 text-red-600 dark:text-red-400" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+            </svg>
+          </div>
+          <h1 className="text-2xl font-bold text-neutral-950 dark:text-neutral-50 mb-2">Acesso Restrito</h1>
+          <p className="text-neutral-600 dark:text-neutral-400 mb-6">Você não tem permissão para acessar o painel administrativo.</p>
+          <a href="/" className="inline-flex items-center gap-2 px-4 py-2 bg-primary-600 text-white rounded-xl font-medium hover:bg-primary-700 transition-colors">
+            Ir para a página inicial
+          </a>
         </div>
       </div>
     );
   }
 
-  return isAdmin ? <>{children}</> : <Navigate to="/" replace />;
+  return <>{children}</>;
 }
 
 function App() {
   return (
     <BrowserRouter>
       <ToastProvider>
-      <Routes>
+        <ErrorBoundary>
+          <Routes>
         {/* Public routes under MainLayout */}
         <Route path="/" element={<MainLayout />}>
           <Route index element={<Home />} />
@@ -136,6 +136,14 @@ function App() {
             element={
               <PrivateRoute>
                 <CreatePost />
+              </PrivateRoute>
+            }
+          />
+          <Route
+            path="configuracoes"
+            element={
+              <PrivateRoute>
+                <EditProfile />
               </PrivateRoute>
             }
           />
@@ -175,7 +183,8 @@ function App() {
         </Route>
 
         <Route path="*" element={<NotFound />} />
-      </Routes>
+          </Routes>
+        </ErrorBoundary>
       </ToastProvider>
     </BrowserRouter>
   );

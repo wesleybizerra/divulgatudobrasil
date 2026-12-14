@@ -21,7 +21,7 @@ interface AdminPost {
   published_at: string | null;
   author: {
     id: string;
-    full_name: string | null;
+    display_name: string | null;
     username: string | null;
     avatar_url: string | null;
   };
@@ -158,13 +158,13 @@ function PostRow({ post, index, isEditing, onView, onEdit, onFeature, onDelete }
           ) : (
             <div className="w-9 h-9 rounded-full bg-primary-100 dark:bg-primary-900/30 flex items-center justify-center">
               <span className="text-primary-600 dark:text-primary-400 text-xs font-semibold">
-                {post.author?.full_name?.[0] || post.author?.username?.[0] || '?'}
+                {post.author?.display_name?.[0] || post.author?.username?.[0] || '?'}
               </span>
             </div>
           )}
           <div className="min-w-0">
             <p className="font-medium text-neutral-950 dark:text-neutral-50 text-sm truncate">
-              {post.author?.full_name || post.author?.username || 'Desconhecido'}
+              {post.author?.display_name || post.author?.username || 'Desconhecido'}
             </p>
             <p className="text-xs text-neutral-500 dark:text-neutral-400 truncate">@{post.author?.username}</p>
           </div>
@@ -359,13 +359,13 @@ function PostModal({ post, onClose }: { post: AdminPost; onClose: () => void }) 
                 ) : (
                   <div className="w-10 h-10 rounded-full bg-primary-100 dark:bg-primary-900/30 flex items-center justify-center">
                     <span className="text-primary-600 dark:text-primary-400 font-semibold">
-                      {post.author?.full_name?.[0] || post.author?.username?.[0] || '?'}
+                      {post.author?.display_name?.[0] || post.author?.username?.[0] || '?'}
                     </span>
                   </div>
                 )}
                 <div>
                   <p className="font-semibold text-neutral-950 dark:text-neutral-50">
-                    {post.author?.full_name || post.author?.username || 'Desconhecido'}
+                    {post.author?.display_name || post.author?.username || 'Desconhecido'}
                   </p>
                   <p className="text-sm text-neutral-600 dark:text-neutral-400">@{post.author?.username}</p>
                 </div>
@@ -437,7 +437,7 @@ export default function AdminPosts() {
           .from('posts')
           .select(`
             *,
-            author:profiles!posts_author_id_fkey(id, full_name, username, avatar_url),
+            author:profiles!posts_author_id_fkey(id, display_name, username, avatar_url),
             category:categories!posts_category_id_fkey(id, name, slug, color),
             tags:post_tags(tags(id, name))
           `)
@@ -494,7 +494,7 @@ export default function AdminPosts() {
         .from('posts')
         .select(`
           *,
-          author:profiles!posts_author_id_fkey(id, full_name, username, avatar_url),
+          author:profiles!posts_author_id_fkey(id, display_name, username, avatar_url),
           category:categories!posts_category_id_fkey(id, name, slug, color),
           tags:post_tags(tags(id, name))
         `)

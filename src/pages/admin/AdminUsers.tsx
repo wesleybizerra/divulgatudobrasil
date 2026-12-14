@@ -8,14 +8,15 @@ import { adminService } from '../../services/supabase';
 
 interface AdminUser {
   id: string;
-  email: string;
-  full_name: string | null;
+  display_name: string | null;
   username: string | null;
   role: string;
   is_admin: boolean;
   is_banned: boolean;
+  banned_at: string | null;
+  ban_reason: string | null;
   created_at: string;
-  last_sign_in_at: string | null;
+  last_active_at: string | null;
   posts_count: number;
   followers_count: number;
 }
@@ -76,6 +77,8 @@ function UserRow({ user, index, isEditing, onEdit, onDelete, editRole, setEditRo
       </span>
     );
   };
+
+  const isBanned = user.banned_at !== null;
 
   if (isEditing) {
     return (
@@ -148,12 +151,12 @@ function UserRow({ user, index, isEditing, onEdit, onDelete, editRole, setEditRo
         <div className="flex items-center gap-3">
           <div className="w-10 h-10 rounded-full bg-gradient-to-br from-primary-500 to-secondary-500 flex items-center justify-center">
             <span className="text-white font-semibold">
-              {user.full_name?.[0] || user.username?.[0] || user.email[0].toUpperCase()}
+              {user.display_name?.[0] || user.username?.[0] || 'U'}
             </span>
           </div>
           <div className="min-w-0">
             <p className="font-semibold text-neutral-950 dark:text-neutral-50 truncate max-w-xs">
-              {user.full_name || user.username || 'Sem nome'}
+              {user.display_name || user.username || 'Sem nome'}
             </p>
             <p className="text-sm text-neutral-500 dark:text-neutral-400 truncate max-w-xs">@{user.username || 'sem-usuario'}</p>
           </div>
@@ -163,7 +166,7 @@ function UserRow({ user, index, isEditing, onEdit, onDelete, editRole, setEditRo
       <td className="px-5 py-4 hidden md:table-cell">
         <div className="flex flex-col gap-1">
           {getRoleBadge()}
-          {user.is_banned && (
+          {isBanned && (
             <span className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-full text-xs font-medium bg-rose-100 dark:bg-rose-900/30 text-rose-700 dark:text-rose-300">
               <UserX className="w-3 h-3" aria-hidden="true" />
               Banido
@@ -187,11 +190,11 @@ function UserRow({ user, index, isEditing, onEdit, onDelete, editRole, setEditRo
       </td>
 
       <td className="px-5 py-4">
-        <span className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-full text-xs font-medium ${user.is_banned
+        <span className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-full text-xs font-medium ${isBanned
           ? 'bg-rose-100 dark:bg-rose-900/30 text-rose-700 dark:text-rose-300'
           : 'bg-emerald-100 dark:bg-emerald-900/30 text-emerald-700 dark:text-emerald-300'
         }`}>
-          {user.is_banned ? (
+          {isBanned ? (
             <>
               <UserX className="w-3 h-3" aria-hidden="true" />
               Banido
@@ -206,7 +209,7 @@ function UserRow({ user, index, isEditing, onEdit, onDelete, editRole, setEditRo
       </td>
 
       <td className="px-5 py-4 hidden md:table-cell text-sm text-neutral-500 dark:text-neutral-400 whitespace-nowrap">
-        {formatDate(user.last_sign_in_at)}
+        {formatDate(user.last_active_at)}
       </td>
 
       <td className="px-5 py-4">
@@ -249,28 +252,48 @@ export default function AdminUsers() {
     const fetchUsers = async () => {
       setIsLoading(true);
       try {
-        const { data, error } = await supabase
+        // Fetch profiles with posts count and followers count
+        const { data: profiles, error: profilesError } = await supabase
           .from('profiles')
           .select(`
             *,
             posts:posts(count),
-            followers:follows!follows_following_id_fkey(count),
-            user_roles(role, is_admin)
+            followers:follows!follows_following_id_fkey(count)
           `)
           .order('created_at', { ascending: false });
 
-        if (error) throw error;
+        if (profilesError) throw profilesError;
 
-        const formattedUsers: AdminUser[] = (data || []).map(user => ({
+        // Fetch user_roles separately
+        const { data: userRoles, error: rolesError } = await supabase
+          .from('user_roles')
+          .select('user_id, role')
+          .in('user_id', (profiles || []).map(p => p.id));
+
+        if (rolesError) throw rolesError;
+
+        // Create a map of user_id -> role
+        const rolesMap = new Map<string, string>();
+        userRoles?.forEach(ur => {
+          // Keep the highest priority role (admin > moderator > user)
+          const existingRole = rolesMap.get(ur.user_id);
+          const rolePriority = { admin: 3, moderator: 2, editor: 1, verified_creator: 1, user: 0 };
+          if (!existingRole || rolePriority[ur.role as keyof typeof rolePriority] > rolePriority[existingRole as keyof typeof rolePriority]) {
+            rolesMap.set(ur.user_id, ur.role);
+          }
+        });
+
+        const formattedUsers: AdminUser[] = (profiles || []).map(user => ({
           id: user.id,
-          email: user.email || '',
-          full_name: user.full_name,
+          display_name: user.display_name,
           username: user.username,
-          role: user.user_roles?.[0]?.role || 'user',
-          is_admin: user.user_roles?.[0]?.is_admin || false,
-          is_banned: user.is_banned || false,
+          role: rolesMap.get(user.id) || 'user',
+          is_admin: user.is_admin || false,
+          is_banned: user.banned_at !== null,
+          banned_at: user.banned_at,
+          ban_reason: user.ban_reason,
           created_at: user.created_at,
-          last_sign_in_at: user.last_sign_in_at,
+          last_active_at: user.last_active_at,
           posts_count: user.posts?.[0]?.count || 0,
           followers_count: user.followers?.[0]?.count || 0,
         }));
@@ -288,8 +311,7 @@ export default function AdminUsers() {
   }, [supabase, toast]);
 
   const filteredUsers = users.filter(user => {
-    const matchesSearch = user.email.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      user.full_name?.toLowerCase().includes(searchQuery.toLowerCase()) ||
+    const matchesSearch = user.display_name?.toLowerCase().includes(searchQuery.toLowerCase()) ||
       user.username?.toLowerCase().includes(searchQuery.toLowerCase());
     const matchesRole = selectedRole === 'all' || user.role === selectedRole;
     return matchesSearch && matchesRole;
@@ -327,27 +349,41 @@ export default function AdminUsers() {
       setEditingUser(null);
 
       // Refresh users
-      const { data } = await supabase
+      const { data: profiles } = await supabase
         .from('profiles')
         .select(`
           *,
           posts:posts(count),
-          followers:follows!follows_following_id_fkey(count),
-          user_roles(role, is_admin)
+          followers:follows!follows_following_id_fkey(count)
         `)
         .order('created_at', { ascending: false });
 
-      if (data) {
-        const formattedUsers: AdminUser[] = data.map(user => ({
+      const { data: userRoles } = await supabase
+        .from('user_roles')
+        .select('user_id, role')
+        .in('user_id', (profiles || []).map(p => p.id));
+
+      const rolesMap = new Map<string, string>();
+      userRoles?.forEach(ur => {
+        const existingRole = rolesMap.get(ur.user_id);
+        const rolePriority = { admin: 3, moderator: 2, editor: 1, verified_creator: 1, user: 0 };
+        if (!existingRole || rolePriority[ur.role as keyof typeof rolePriority] > rolePriority[existingRole as keyof typeof rolePriority]) {
+          rolesMap.set(ur.user_id, ur.role);
+        }
+      });
+
+      if (profiles) {
+        const formattedUsers: AdminUser[] = profiles.map(user => ({
           id: user.id,
-          email: user.email || '',
-          full_name: user.full_name,
+          display_name: user.display_name,
           username: user.username,
-          role: user.user_roles?.[0]?.role || 'user',
-          is_admin: user.user_roles?.[0]?.is_admin || false,
-          is_banned: user.is_banned || false,
+          role: rolesMap.get(user.id) || 'user',
+          is_admin: user.is_admin || false,
+          is_banned: user.banned_at !== null,
+          banned_at: user.banned_at,
+          ban_reason: user.ban_reason,
           created_at: user.created_at,
-          last_sign_in_at: user.last_sign_in_at,
+          last_active_at: user.last_active_at,
           posts_count: user.posts?.[0]?.count || 0,
           followers_count: user.followers?.[0]?.count || 0,
         }));

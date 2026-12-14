@@ -8,10 +8,12 @@ export default defineConfig({
   workers: process.env.CI ? 1 : undefined,
   reporter: 'html',
   use: {
-    baseURL: 'http://localhost:5173',
+    baseURL: 'http://localhost:4173',
     trace: 'on-first-retry',
     screenshot: 'only-on-failure',
     video: 'retain-on-failure',
+    navigationTimeout: 60000,
+    actionTimeout: 30000,
   },
   projects: [
     {
@@ -35,12 +37,13 @@ export default defineConfig({
       use: { ...devices['iPhone 12'] },
     },
   ],
-  webServer: {
-    command: 'npm run dev',
-    url: 'http://localhost:5173',
-    reuseExistingServer: !process.env.CI,
-    timeout: 120000,
-  },
+  // webServer disabled - using existing preview server on port 4173
+  // webServer: {
+  //   command: 'npm run preview',
+  //   url: 'http://localhost:4173',
+  //   reuseExistingServer: true,
+  //   timeout: 120000,
+  // },
   expect: {
     toHaveScreenshot: { maxDiffPixels: 100 },
   },

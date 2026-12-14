@@ -1,6 +1,40 @@
 import { useEffect, useState, useMemo, useCallback } from 'react';
 import { Link } from 'react-router-dom';
-import { Search, ChevronDown, Loader2, Grid, X, LayoutList } from 'lucide-react';
+import {
+  Search,
+  ChevronDown,
+  Loader2,
+  Grid,
+  X,
+  LayoutList,
+  Youtube,
+  Instagram,
+  Film,
+  Clapperboard,
+  Gamepad2,
+  Cpu,
+  GraduationCap,
+  Music,
+  Smile,
+  Trophy,
+  Newspaper,
+  Briefcase,
+  Rocket,
+  BarChart,
+  Package,
+  Wrench,
+  Shirt,
+  Sparkles,
+  Utensils,
+  MapPin,
+  Palette,
+  Camera,
+  PenTool,
+  BookOpen,
+  Calendar,
+  Smartphone,
+  Globe,
+} from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { categoriesService } from '../services/supabase';
 import type { Category } from '../types';
@@ -42,33 +76,33 @@ const CATEGORY_ICONS: Record<string, string> = {
 };
 
 const iconComponents: Record<string, React.ComponentType<{ className?: string }>> = {
-  Youtube: require('lucide-react').Youtube,
-  Instagram: require('lucide-react').Instagram,
-  Film: require('lucide-react').Film,
-  Clapperboard: require('lucide-react').Clapperboard,
-  Gamepad2: require('lucide-react').Gamepad2,
-  Cpu: require('lucide-react').Cpu,
-  GraduationCap: require('lucide-react').GraduationCap,
-  Music: require('lucide-react').Music,
-  Smile: require('lucide-react').Smile,
-  Trophy: require('lucide-react').Trophy,
-  Newspaper: require('lucide-react').Newspaper,
-  Briefcase: require('lucide-react').Briefcase,
-  Rocket: require('lucide-react').Rocket,
-  BarChart: require('lucide-react').BarChart,
-  Package: require('lucide-react').Package,
-  Wrench: require('lucide-react').Wrench,
-  Shirt: require('lucide-react').Shirt,
-  Sparkles: require('lucide-react').Sparkles,
-  Utensils: require('lucide-react').Utensils,
-  MapPin: require('lucide-react').MapPin,
-  Palette: require('lucide-react').Palette,
-  Camera: require('lucide-react').Camera,
-  PenTool: require('lucide-react').PenTool,
-  BookOpen: require('lucide-react').BookOpen,
-  Calendar: require('lucide-react').Calendar,
-  Smartphone: require('lucide-react').Smartphone,
-  Globe: require('lucide-react').Globe,
+  Youtube,
+  Instagram,
+  Film,
+  Clapperboard,
+  Gamepad2,
+  Cpu,
+  GraduationCap,
+  Music,
+  Smile,
+  Trophy,
+  Newspaper,
+  Briefcase,
+  Rocket,
+  BarChart,
+  Package,
+  Wrench,
+  Shirt,
+  Sparkles,
+  Utensils,
+  MapPin,
+  Palette,
+  Camera,
+  PenTool,
+  BookOpen,
+  Calendar,
+  Smartphone,
+  Globe,
 };
 
 function getCategoryIcon(category: Category): React.ReactNode {
@@ -150,7 +184,7 @@ function CategoryCard({ category, index, isSearchResult = false, viewMode = 'gri
         aria-label={`Ver categoria ${category.name}, ${category.post_count} publicações`}
       >
         <div
-          className="relative aspect-[4/3] rounded-2xl overflow-hidden transition-all duration-500"
+          className="relative aspect-4-3 rounded-2xl overflow-hidden transition-all duration-500"
           style={{ backgroundColor: colorWithOpacity }}
         >
           <div
@@ -208,7 +242,7 @@ function CategorySkeleton({ index, viewMode = 'grid' }: { index: number; viewMod
     >
       {viewMode === 'grid' ? (
         <>
-          <div className="aspect-[4/3] rounded-2xl bg-gradient-to-br from-neutral-200 via-neutral-100 to-neutral-200 dark:from-neutral-700 dark:via-neutral-800 dark:to-neutral-700" />
+          <div className="aspect-4-3 rounded-2xl bg-gradient-to-br from-neutral-200 via-neutral-100 to-neutral-200 dark:from-neutral-700 dark:via-neutral-800 dark:to-neutral-700" />
           <div className="pt-4 px-1 space-y-2">
             <div className="h-5 bg-gradient-to-r from-neutral-200 via-neutral-100 to-neutral-200 dark:from-neutral-700 dark:via-neutral-800 dark:to-neutral-700 rounded w-3/4" />
             <div className="h-4 bg-gradient-to-r from-neutral-200 via-neutral-100 to-neutral-200 dark:from-neutral-700 dark:via-neutral-800 dark:to-neutral-700 rounded w-1/2" />

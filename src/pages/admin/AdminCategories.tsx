@@ -218,12 +218,12 @@ function CategoryFormModal({ isOpen, onClose, editingCategory, categories, onSub
                 />
               </div>
               <div>
-                <label className="block text-sm font-semibold text-neutral-700 dark:text-neutral-300 mb-2">Ícone (classe CSS)</label>
+                <label className="block text-sm font-semibold text-neutral-700 dark:text-neutral-300 mb-2">Ícone (classe Lucide)</label>
                 <input
                   type="text"
                   value={formData.icon}
                   onChange={e => setFormData({ ...formData, icon: e.target.value })}
-                  placeholder="ex: fas fa-code"
+                  placeholder="ex: code, youtube, film, gamepad2"
                   className="w-full px-4 py-3 bg-white/90 dark:bg-neutral-900/90 backdrop-blur-xl border border-neutral-200/50 dark:border-neutral-700/50 rounded-xl text-sm text-neutral-950 dark:text-neutral-50 placeholder-neutral-500 focus:outline-none focus:ring-4 focus:ring-primary-500/20 focus:border-transparent transition-all duration-300"
                 />
               </div>
@@ -318,29 +318,58 @@ export default function AdminCategories() {
     const fetchCategories = async () => {
       setIsLoading(true);
       try {
-        const { data, error } = await supabase
+        // Fetch all categories with post counts
+        const { data: categoriesData, error: categoriesError } = await supabase
           .from('categories')
-          .select(`
-            *,
-            children:categories!categories_parent_id_fkey(*),
-            posts:posts(count)
-          `)
-          .is('parent_id', null)
+          .select('*')
           .order('sort_order', { ascending: true });
 
-        if (error) throw error;
+        if (categoriesError) throw categoriesError;
 
-        const formattedCategories: AdminCategory[] = (data || []).map(cat => ({
-          ...cat,
-          children: (cat.children || []).map((child: any) => ({
-            ...child,
-            posts_count: child.posts?.[0]?.count || 0,
+        // Fetch post counts for all categories
+        const { data: postCountsData, error: countsError } = await supabase
+          .from('posts')
+          .select('category_id')
+          .eq('status', 'published');
+
+        if (countsError) throw countsError;
+
+        const countsMap = new Map<string, number>();
+        (postCountsData || []).forEach(post => {
+          if (post.category_id) {
+            countsMap.set(post.category_id, (countsMap.get(post.category_id) || 0) + 1);
+          }
+        });
+
+        // Build category tree
+        const categoryMap = new Map<string, AdminCategory>();
+        (categoriesData || []).forEach(cat => {
+          categoryMap.set(cat.id, {
+            ...cat,
+            icon: cat.icon || 'layout-grid',
+            color: cat.color || '#8B5CF6',
+            posts_count: countsMap.get(cat.id) || 0,
             children: [],
-          })),
-          posts_count: cat.posts?.[0]?.count || 0,
-        }));
+          });
+        });
 
-        setCategories(formattedCategories);
+        const rootCategories: AdminCategory[] = [];
+        categoryMap.forEach(cat => {
+          if (cat.parent_id && categoryMap.has(cat.parent_id)) {
+            const parent = categoryMap.get(cat.parent_id)!;
+            parent.children.push(cat);
+          } else {
+            rootCategories.push(cat);
+          }
+        });
+
+        // Sort children by sort_order
+        rootCategories.forEach(cat => {
+          cat.children.sort((a, b) => a.sort_order - b.sort_order);
+        });
+        rootCategories.sort((a, b) => a.sort_order - b.sort_order);
+
+        setCategories(rootCategories);
       } catch (error) {
         console.error('Error fetching categories:', error);
         toast({ type: 'error', title: 'Erro ao carregar categorias' });
@@ -393,7 +422,8 @@ export default function AdminCategories() {
           parent_id: formDataObj.parent_id,
           sort_order: formDataObj.sort_order,
           is_active: formDataObj.is_active,
-          is_featured: false,
+          icon: formDataObj.icon,
+          color: formDataObj.color,
         });
 
         if (error) throw error;
@@ -406,7 +436,8 @@ export default function AdminCategories() {
           description: formDataObj.description,
           parent_id: formDataObj.parent_id,
           sort_order: formDataObj.sort_order,
-          is_featured: false,
+          icon: formDataObj.icon,
+          color: formDataObj.color,
         });
 
         if (error) throw error;
@@ -420,25 +451,50 @@ export default function AdminCategories() {
       // Refresh categories
       const { data: refreshedData } = await supabase
         .from('categories')
-        .select(`
-          *,
-          children:categories!categories_parent_id_fkey(*),
-          posts:posts(count)
-        `)
-        .is('parent_id', null)
+        .select('*')
         .order('sort_order', { ascending: true });
 
       if (refreshedData) {
-        const formattedCategories: AdminCategory[] = refreshedData.map(cat => ({
-          ...cat,
-          children: (cat.children || []).map((child: any) => ({
-            ...child,
-            posts_count: child.posts?.[0]?.count || 0,
+        // Re-fetch post counts
+        const { data: postCountsData } = await supabase
+          .from('posts')
+          .select('category_id')
+          .eq('status', 'published');
+
+        const countsMap = new Map<string, number>();
+        (postCountsData || []).forEach(post => {
+          if (post.category_id) {
+            countsMap.set(post.category_id, (countsMap.get(post.category_id) || 0) + 1);
+          }
+        });
+
+        const categoryMap = new Map<string, AdminCategory>();
+        refreshedData.forEach(cat => {
+          categoryMap.set(cat.id, {
+            ...cat,
+            icon: cat.icon || 'layout-grid',
+            color: cat.color || '#8B5CF6',
+            posts_count: countsMap.get(cat.id) || 0,
             children: [],
-          })),
-          posts_count: cat.posts?.[0]?.count || 0,
-        }));
-        setCategories(formattedCategories);
+          });
+        });
+
+        const rootCategories: AdminCategory[] = [];
+        categoryMap.forEach(cat => {
+          if (cat.parent_id && categoryMap.has(cat.parent_id)) {
+            const parent = categoryMap.get(cat.parent_id)!;
+            parent.children.push(cat);
+          } else {
+            rootCategories.push(cat);
+          }
+        });
+
+        rootCategories.forEach(cat => {
+          cat.children.sort((a, b) => a.sort_order - b.sort_order);
+        });
+        rootCategories.sort((a, b) => a.sort_order - b.sort_order);
+
+        setCategories(rootCategories);
       }
     } catch (error) {
       console.error('Error saving category:', error);
